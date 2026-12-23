@@ -1,0 +1,377 @@
+// Lichess ECO positions from notnil/chess v1.10.0, indexed without move clocks or EP.
+const openingBook=new Map()
+for(const [key,code,name] of [/* opening positions */])
+ openingBook.set(key,{code,name})
+
+function identifyOpening(data){
+ const key=p=>p.fen.split(' ',3).join(' ')
+ const positions=data.positions
+ if(key(positions[0])!=='rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq')return null
+ let match=null
+ const seen=new Set()
+ for(let ply=1;ply<positions.length&&ply<=50;ply++){
+  const position=key(positions[ply])
+  if(seen.has(position))continue
+  seen.add(position)
+  const entry=openingBook.get(position)
+  if(entry)match={...entry,ply,title:entry.code+' · '+entry.name}
+ }
+ return match
+}
+
+// Keep lightweight search records separate from the full game reports.
+const library=(()=>{
+ const dialog=el('library'),save=el('saveGame'),notice=el('storageNotice')
+ let dbPromise,current,items=[],favorites=false,historyPromise
+ const knownOpenings=new Map()
+ const normalize=pgn=>pgn.trim().replaceAll('\r\n','\n')
+ // Older library records have only the original PGN Opening tag. Enrich them
+ // in memory so opening search works without rewriting a user's saved games.
+ async function metadata(){
+  const games=await transaction('readonly',store=>store.getAll())
+  const missing=games.filter(g=>!g.indexedOpening&&!knownOpenings.has(g.id))
+  if(missing.length)await transaction('readonly',(_,reviews)=>{
+   for(const g of missing){
+    const lookup=reviews.get(g.id)
+    lookup.onsuccess=()=>{
+     const data=lookup.result?.data
+     if(data?.positions?.length)knownOpenings.set(g.id,identifyOpening(data)?.title||g.opening)
+    }
+   }
+  })
+  for(const g of games)if(knownOpenings.has(g.id))g.opening=knownOpenings.get(g.id)
+  return games.sort((a,b)=>b.time-a.time)
+ }
+ async function reviewed(){
+  const latest=new Map()
+  for(const g of await metadata()){
+   const [pgn]=JSON.parse(g.id)
+   if(!latest.has(pgn))latest.set(pgn,g)
+  }
+  return pgn=>latest.get(normalize(pgn))
+ }
+ // A repeated position or multiple grading passes must not inflate game counts.
+ async function history(){
+  if(!historyPromise)historyPromise=(async()=>{
+   const index=new Map(),seenGames=new Set()
+   await transaction('readonly',(_,reviews)=>{
+    const req=reviews.openCursor()
+    req.onsuccess=()=>{
+     const cursor=req.result
+     if(!cursor)return
+     const {pgn,data}=cursor.value
+     if(!seenGames.has(pgn)){
+      seenGames.add(pgn)
+      const seenPositions=new Set()
+      for(let i=0;i<Math.min(data.positions.length-1,50);i++){
+       const key=data.positions[i].fen.split(' ',3).join(' ')
+       if(seenPositions.has(key))continue
+       seenPositions.add(key)
+       const {played,after}=data.positions[i+1]
+       if(!played)continue
+       if(!index.has(key))index.set(key,new Map())
+       const moves=index.get(key)
+       if(!moves.has(played))moves.set(played,{move:played,san:after.replace(/^\d+\.+\s*/,''),total:0,white:0,draw:0,black:0})
+       const line=moves.get(played)
+       line.total++
+       const result=data.game.result
+       if(result==='1-0')line.white++
+       if(result==='0-1')line.black++
+       if(result==='1/2-1/2')line.draw++
+      }
+     }
+     cursor.continue()
+    }
+   })
+   return index
+  })().catch(()=>{historyPromise=null;return new Map()})
+  return historyPromise
+ }
+ function open(){
+  if(!dbPromise)dbPromise=new Promise((resolve,reject)=>{
+   const req=indexedDB.open('chess-studio',1)
+   req.onupgradeneeded=()=>{
+    req.result.createObjectStore('games',{keyPath:'id'})
+    req.result.createObjectStore('reviews')
+   }
+   req.onsuccess=()=>resolve(req.result)
+   req.onerror=()=>reject(req.error)
+  })
+  return dbPromise
+ }
+ async function transaction(mode,action){
+  const db=await open()
+  return new Promise((resolve,reject)=>{
+   const tx=db.transaction(['games','reviews'],mode)
+   const request=action(tx.objectStore('games'),tx.objectStore('reviews'))
+   tx.oncomplete=()=>resolve(request?.result)
+   tx.onabort=()=>reject(tx.error)
+  })
+ }
+ function saved(value){
+  save.disabled=value
+  save.textContent=value?'✓ Saved':'Save game'
+ }
+ async function review(data,sample,stored){
+  const pgn=normalize(el('pgn').value)
+  const id=JSON.stringify([pgn,data.grading])
+  current=id
+  notice.hidden=true
+  saved(stored)
+  const record={pgn,data,white:el('whiteElo').value,black:el('blackElo').value}
+  const tag=key=>pgn.match(new RegExp('^\\s*\\['+key+'\\s+"([^"]*)"','m'))?.[1]||''
+  const accuracy=side=>data.summary[side].accuracy==null?'—':data.summary[side].accuracy.toFixed(1)+'%'
+  const meta={id,indexedOpening:true,white:data.game.white||'White',black:data.game.black||'Black',
+   result:data.game.result,mode:data.grading.mode,date:tag('Date'),event:tag('Event'),opening:identifyOpening(data)?.title||tag('Opening'),
+   accuracy:accuracy('white')+' / '+accuracy('black'),moves:data.positions.length-1}
+  save.onclick=async()=>{
+   save.disabled=true
+   save.textContent='Saving…'
+   try{
+    await transaction('readwrite',(games,reviews)=>{
+     const existing=games.get(id)
+     existing.onsuccess=()=>games.put({...meta,time:Date.now(),favorite:existing.result?.favorite||false})
+     reviews.put(record,id)
+    })
+    historyPromise=null
+    if(current===id){saved(true);notice.hidden=true}
+   }catch{
+    if(current!==id)return
+    saved(false)
+    notice.textContent='Unable to save in this browser. Your current review is still available.'
+    notice.hidden=false
+   }
+  }
+  if(stored)return
+  if(!sample)return save.onclick()
+  try{
+   const existing=await transaction('readonly',games=>games.get(id))
+   if(current===id&&existing)saved(true)
+  }catch{}
+ }
+ function button(text,fn){
+  const b=document.createElement('button')
+  b.textContent=text
+  b.onclick=async()=>{
+   try{await fn()}catch{el('libraryCount').textContent='Could not access this game. Please try again.'}
+  }
+  return b
+ }
+ async function restore(item,ply=0,source=dialog){
+  const record=await transaction('readonly',(_,reviews)=>reviews.get(item.id))
+  if(!record)throw Error('Missing review')
+  if(!el('input').hidden&&el('pgn').value.trim()&&el('pgn').value.trim()!==record.pgn&&
+    !confirm('Replace the PGN in the editor with this saved game?'))return
+  source.close()
+  el('pgn').value=record.pgn
+  reset()
+  el('mode').value=item.mode
+  el('ratings').hidden=item.mode!=='rating'
+  el('whiteElo').value=record.white
+  el('blackElo').value=record.black
+  report(record.data,true,false,true)
+  if(ply){
+   el('cursor').value=ply
+   el('cursor').dispatchEvent(new Event('input'))
+  }
+ }
+ function render(){
+  const query=el('findGame').value.toLowerCase().trim().split(/\s+/)
+  const matches=items.filter(g=>{
+   const text=[g.white,g.black,g.event,g.date,g.opening,g.result].join(' ').toLowerCase()
+   return (!favorites||g.favorite)&&query.every(term=>text.includes(term))
+  })
+  el('libraryCount').textContent=!items.length?'No saved games yet. Analyze a PGN or save the sample to get started.':
+   matches.length?matches.length+' of '+items.length+' games · Most recent first':'No matching games.'
+  const list=el('games')
+  list.replaceChildren()
+  for(const g of matches){
+   const row=document.createElement('article')
+   const star=button(g.favorite?'★':'☆',async()=>{
+    const updated={...g,favorite:!g.favorite}
+    await transaction('readwrite',games=>games.put(updated))
+    g.favorite=updated.favorite
+    render()
+   })
+   star.setAttribute('aria-label','Favorite '+g.white+' vs '+g.black)
+   star.setAttribute('aria-pressed',g.favorite)
+   const game=button(g.white+' vs '+g.black,()=>restore(g))
+   const detail=document.createElement('span')
+   detail.textContent=[g.result==='*'?'':g.result,g.date||new Date(g.time).toLocaleDateString(),g.event,g.opening].filter(Boolean).join(' · ')
+   const stats=document.createElement('span')
+   stats.textContent=[g.mode==='rating'?'Rating-aware':'Objective',g.moves+' half-moves','Accuracy '+g.accuracy].join(' · ')
+   game.append(detail,stats)
+   const remove=button('Remove',async()=>{
+    if(!confirm('Remove '+g.white+' vs '+g.black+' from this library? The engine cache will stay on disk.'))return
+    await transaction('readwrite',(games,reviews)=>{games.delete(g.id);reviews.delete(g.id)})
+    historyPromise=null
+    knownOpenings.delete(g.id)
+    if(current===g.id)saved(false)
+    items=items.filter(item=>item.id!==g.id)
+    render()
+   })
+   row.append(star,game,remove)
+   list.append(row)
+  }
+ }
+ el('openLibrary').onclick=async()=>{
+  tab(false)
+  dialog.showModal()
+  el('findGame').value=''
+  el('games').replaceChildren()
+  el('libraryCount').textContent='Loading games…'
+  try{
+   items=await metadata()
+   render()
+  }catch{el('libraryCount').textContent='Browser storage is unavailable.'}
+ }
+ el('closeLibrary').onclick=()=>dialog.close()
+ el('findGame').oninput=render
+ el('favorites').onclick=()=>{
+  favorites=!favorites
+  el('favorites').setAttribute('aria-pressed',favorites)
+  render()
+ }
+ function tab(stats){
+  el('gamesTab').setAttribute('aria-pressed',!stats)
+  el('statsTab').setAttribute('aria-pressed',stats)
+  el('savedGames').hidden=stats
+  el('statistics').hidden=!stats
+ }
+ el('gamesTab').onclick=()=>tab(false)
+ el('statsTab').onclick=async()=>{
+  tab(true)
+  el('statsBody').hidden=true
+  el('statsInfo').textContent='Reading saved reviews…'
+  try{
+   const latest=new Map()
+   const byID=new Map(items.map(g=>[g.id,g]))
+   // Reduce each review as the cursor visits it, keeping full PGNs out of the chart.
+   await transaction('readonly',(_,reviews)=>{
+    const req=reviews.openCursor()
+    req.onsuccess=()=>{
+     const cursor=req.result
+     if(!cursor)return
+     const item=byID.get(cursor.key)
+     if(item){
+      const record=cursor.value
+      if(!latest.has(record.pgn)||latest.get(record.pgn).time<item.time)
+       latest.set(record.pgn,{time:item.time,rows:playerRows(item,record.data)})
+     }
+     cursor.continue()
+    }
+   })
+   showStats([...latest.values()].sort((a,b)=>b.time-a.time).flatMap(g=>g.rows),restore)
+  }catch{el('statsInfo').textContent='Could not read saved reviews.'}
+ }
+ return {review,history,reviewed,restore}
+})()
+
+// Use objective grades throughout so rating overrides cannot change the totals.
+function playerRows(item,data){
+ const rows=[]
+ const opening=identifyOpening(data)
+ for(const side of ['White','Black']){
+  const key=side.toLowerCase()
+  const name=data.game[key]?.trim()
+  if(!name||name==='?')continue
+  const opponent=side==='White'?item.black:item.white
+  const outcome=item.result==='1/2-1/2'?'draw':
+   ['1-0','0-1'].includes(item.result)?((item.result==='1-0')===(side==='White')?'win':'loss'):'unknown'
+  const errors=[]
+  data.positions.forEach((p,ply)=>{
+   const r=p.review
+   if(r?.side!==side)return
+   const grade=r.objectiveLabel||r.label
+   if(['Mistake','Blunder','Missed Win'].includes(grade))
+    errors.push({grade,ply,move:p.after,loss:r.expectedPointsLost,theme:r.tactic?.name})
+  })
+  rows.push({item,name,side,opponent,outcome,errors,opening,accuracy:data.summary[key].accuracy})
+ }
+ return rows
+}
+
+function showStats(rows,restore){
+ const player=el('statsPlayer'),color=el('statsColor'),info=el('statsInfo')
+ const names=new Map()
+ for(const row of rows)names.set(row.name.toLowerCase(),row.name)
+ const previous=player.value
+ player.replaceChildren()
+ for(const [key,name] of [...names].sort((a,b)=>a[0].localeCompare(b[0])))
+  player.add(new Option(name,key))
+ if(names.has(previous))player.value=previous
+ player.disabled=color.disabled=!names.size
+ function draw(){
+  const seen=new Set()
+  const games=rows.filter(g=>{
+   if(g.name.toLowerCase()!==player.value||color.value&&g.side!==color.value)return false
+   if(seen.has(g.item.id))return false
+   seen.add(g.item.id)
+   return true
+  })
+  el('statsBody').hidden=!games.length
+  if(!games.length){
+   info.textContent=names.size?'No saved games with this color.':'Save a review with player names in the PGN to see statistics.'
+   return
+  }
+  const count=outcome=>games.filter(g=>g.outcome===outcome).length
+  const scored=games.filter(g=>Number.isFinite(g.accuracy))
+  const avg=scored.reduce((sum,g)=>sum+g.accuracy,0)/scored.length
+  info.textContent='Objective grades · '+games.length+' unique game'+(games.length===1?'':'s')+(count('unknown')?' · '+count('unknown')+' without a result':'')
+  const metrics=el('metrics')
+  metrics.replaceChildren()
+  for(const [label,value] of [['Avg. accuracy',scored.length?avg.toFixed(1)+'%':'—'],['Wins',count('win')],['Draws',count('draw')],['Losses',count('loss')]]){
+   const cell=document.createElement('div'),number=document.createElement('strong')
+   number.textContent=value
+   cell.append(number,label)
+   metrics.append(cell)
+  }
+  const trend=el('trend'),moments=el('moments')
+  trend.replaceChildren()
+  moments.replaceChildren()
+  function link(game,ply=0){
+   const b=document.createElement('button')
+   b.onclick=()=>restore(game.item,ply).catch(()=>info.textContent='Could not reopen this review.')
+   return b
+  }
+  for(const game of games.slice(0,12).reverse()){
+   const b=link(game),bar=document.createElement('i')
+   const score=game.accuracy==null?'—':game.accuracy.toFixed(1)+'%'
+   b.title=game.side+' vs '+game.opponent+' · '+score+' · '+new Date(game.item.time).toLocaleDateString()
+   b.setAttribute('aria-label',b.title)
+   bar.style.height=(game.accuracy||0)+'px'
+   b.append(score,bar)
+   trend.append(b)
+  }
+  const families=new Map(),list=el('openingStats')
+  list.replaceChildren()
+  for(const game of games){
+   const family=game.opening?.name.split(':')[0]||'Unclassified'
+   if(!families.has(family))families.set(family,[])
+   families.get(family).push(game)
+  }
+  for(const [family,group] of [...families].sort((a,b)=>b[1].length-a[1].length)){
+   const recent=group[0],button=link(recent,recent.opening?.ply)
+   const record=['win','draw','loss'].map(result=>group.filter(g=>g.outcome===result).length)
+   const scores=group.map(g=>g.accuracy).filter(Number.isFinite)
+   const accuracy=scores.length?(scores.reduce((a,b)=>a+b,0)/scores.length).toFixed(1)+'% avg. accuracy':''
+   const detail=document.createElement('span')
+   detail.textContent=[group.length===1?'1 game':group.length+' games',record.join(' / ')+' W / D / L',accuracy].filter(Boolean).join(' · ')
+   button.textContent=family
+   button.title='Open latest review · '+(recent.opening?.title||recent.opponent)
+   button.append(detail)
+   list.append(button)
+  }
+  const errors=games.flatMap(game=>game.errors.map(e=>({...e,game}))).sort((a,b)=>b.loss-a.loss)
+  el('breakdown').textContent=['Mistake','Blunder','Missed Win'].map(label=>label+' · '+errors.filter(e=>e.grade===label).length).join('     ')
+  for(const e of errors.slice(0,6)){
+   const b=link(e.game,e.ply)
+   b.textContent=[e.move,e.grade,e.theme,'vs '+e.game.opponent].filter(Boolean).join(' · ')
+   moments.append(b)
+  }
+  if(!errors.length)moments.textContent='No mistakes, blunders or missed wins in these games.'
+ }
+ player.onchange=color.onchange=draw
+ draw()
+}
+

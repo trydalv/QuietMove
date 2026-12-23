@@ -1,0 +1,306 @@
+package main
+
+import (
+	"bytes"
+	"chessgif"
+	"chessgif/analysis"
+	"context"
+	_ "embed"
+	"encoding/base64"
+	"encoding/json"
+	"flag"
+	"fmt"
+	"image/gif"
+	"image/png"
+	"io"
+	"log"
+	"net/http"
+	"os"
+	"strings"
+	"time"
+)
+
+//go:embed index.html
+var page []byte
+
+//go:embed replay.js
+var replayJS []byte
+
+//go:embed variation.js
+var variationJS []byte
+
+//go:embed practice.js
+var practiceJS []byte
+
+//go:embed studio.js
+var studioJS []byte
+
+//go:embed library.js
+var libraryJS []byte
+
+//go:embed public.js
+var publicJS []byte
+
+//go:embed tournaments.js
+var tournamentJS []byte
+
+//go:embed live.js
+var liveJS []byte
+
+//go:embed openings.json
+var openings []byte
+
+//go:generate go run bookgen.go
+//go:embed branches.json
+var branches []byte
+
+//go:embed studio.css
+var studioCSS []byte
+
+func studioPage() ([]byte, error) {
+	styles, err := chessgif.BadgeStyles()
+	if err != nil {
+		return nil, err
+	}
+	var css strings.Builder
+	shades, pieces := chessgif.ReplayArtwork()
+	for i, shade := range shades {
+		fmt.Fprintf(&css, "#replay .tile%d{background:#%02x%02x%02x}\n", i, shade.R, shade.G, shade.B)
+	}
+	for key, piece := range pieces {
+		var buf bytes.Buffer
+		if err := png.Encode(&buf, piece); err != nil {
+			return nil, err
+		}
+		fmt.Fprintf(&css, ".man[data-piece=%q]{background-image:url(data:image/png;base64,%s)}\n", key, base64.StdEncoding.EncodeToString(buf.Bytes()))
+	}
+	for _, s := range styles {
+		var buf bytes.Buffer
+		if err := png.Encode(&buf, s.Icon); err != nil {
+			return nil, err
+		}
+		name := strings.ReplaceAll(s.Label, " ", "")
+		fmt.Fprintf(&css, ".grade.%s{background:#%02x%02x%02x;color:#%02x%02x%02x;--icon:url(data:image/png;base64,%s)}\n", name, s.Fill.R, s.Fill.G, s.Fill.B, s.Text.R, s.Text.G, s.Text.B, base64.StdEncoding.EncodeToString(buf.Bytes()))
+	}
+	stylesCSS := bytes.Replace(studioCSS, []byte("/* grade styles */"), []byte(css.String()), 1)
+	js := bytes.Replace(studioJS, []byte("/* replay code */"), replayJS, 1)
+	js = bytes.Replace(js, []byte("/* variation code */"), variationJS, 1)
+	js = bytes.Replace(js, []byte("/* practice code */"), practiceJS, 1)
+	js = bytes.Replace(js, []byte("/* library code */"), libraryJS, 1)
+	js = bytes.Replace(js, []byte("/* public games */"), publicJS, 1)
+	js = bytes.Replace(js, []byte("/* tournaments */"), tournamentJS, 1)
+	js = bytes.Replace(js, []byte("/* live analysis */"), liveJS, 1)
+	js = bytes.Replace(js, []byte("[/* opening positions */]"), openings, 1)
+	html := bytes.Replace(page, []byte("/* studio style */"), stylesCSS, 1)
+	return bytes.Replace(html, []byte("/* studio script */"), js, 1), nil
+}
+
+func main() {
+	path := analysis.DefaultEnginePath()
+	flag.StringVar(&path, "engine", path, "path to Stockfish")
+	port := flag.Int("port", 8080, "localhost port")
+	flag.Parse()
+	engine, err := analysis.New(path, "cache", analysis.Balanced())
+	if err != nil {
+		log.Printf("Analysis unavailable: %v. Run go run ./cmd/setup and restart.", err)
+	}
+	addr := fmt.Sprintf("127.0.0.1:%d", *port)
+	server := http.Server{Addr: addr, Handler: handler(engine), ReadTimeout: 10 * time.Second, ReadHeaderTimeout: 5 * time.Second, IdleTimeout: 60 * time.Second}
+	log.Println("Open http://" + addr)
+	log.Fatal(server.ListenAndServe())
+}
+
+func handler(engine *analysis.Analyzer) http.Handler {
+	html, err := studioPage()
+	if err != nil {
+		panic(err)
+	}
+	busy := make(chan struct{}, 1)
+	source := newSource()
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Cache-Control", "no-store")
+		w.Header().Set("X-Content-Type-Options", "nosniff")
+		switch r.URL.Path {
+		case "/branches":
+			w.Header().Set("Content-Type", "application/json")
+			w.Write(branches)
+			return
+		case "/":
+			w.Header().Set("Content-Type", "text/html; charset=utf-8")
+			w.Write(html)
+			return
+		case "/sample":
+			data, err := os.ReadFile("sample.pgn")
+			if err != nil {
+				http.NotFound(w, r)
+				return
+			}
+			w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+			w.Write(data)
+			return
+		case "/gif", "/analyze", "/recap", "/variation", "/live", "/profile", "/tournaments", "/round", "/spectate", "/broadcast-analysis":
+		default:
+			http.NotFound(w, r)
+			return
+		}
+		if r.Method != "POST" || r.Header.Get("Content-Type") != "application/json" || (r.Header.Get("Origin") != "" && r.Header.Get("Origin") != "http://"+r.Host) {
+			http.Error(w, "Expected local JSON POST", 403)
+			return
+		}
+		switch r.URL.Path {
+		case "/broadcast-analysis":
+			source.analyzeBroadcast(w, r, engine, busy)
+			return
+		case "/live", "/profile", "/tournaments", "/round", "/spectate":
+			source.serve(w, r)
+			return
+		}
+		var req struct {
+			PGN         string
+			Ply         int
+			Moves       []string
+			LegalOnly   bool
+			CacheOnly   bool
+			Size, Delay int
+			Annotations chessgif.Annotations
+			Timing      chessgif.Timing
+			Grading     analysis.Grading
+			Recap       chessgif.RecapOptions
+		}
+		data, err := io.ReadAll(http.MaxBytesReader(w, r.Body, 128<<10))
+		if err != nil || json.Unmarshal(data, &req) != nil {
+			http.Error(w, "Invalid request or PGN too large", 400)
+			return
+		}
+		if r.URL.Path == "/variation" {
+			serveVariation(w, r, engine, busy, req.PGN, req.Ply, req.Moves, req.LegalOnly)
+			return
+		}
+		select {
+		case busy <- struct{}{}:
+			defer func() { <-busy }()
+		case <-r.Context().Done():
+			return
+		case <-time.After(1500 * time.Millisecond):
+			// Allow an in-flight position search to finish before an export.
+			http.Error(w, "Another game is running. Try again shortly.", 429)
+			return
+		}
+		opts := chessgif.DefaultOptions()
+		opts.BoardSize, opts.FrameDuration, opts.Timing = req.Size, req.Delay, req.Timing
+		if r.URL.Path == "/gif" {
+			if err := opts.Validate(); err != nil {
+				http.Error(w, err.Error(), 400)
+				return
+			}
+		}
+		render := func(report analysis.Report) {
+			anim, err := chessgif.RenderReviewed(strings.NewReader(req.PGN), opts, req.Annotations, report)
+			if err != nil {
+				http.Error(w, err.Error(), 400)
+				return
+			}
+			var buf bytes.Buffer
+			if err := gif.EncodeAll(&buf, anim); err != nil {
+				http.Error(w, err.Error(), 500)
+				return
+			}
+			total := 0
+			for _, delay := range anim.Delay {
+				total += delay
+			}
+			w.Header().Set("X-Duration-Ms", fmt.Sprint(total*10))
+			w.Header().Set("Content-Type", "image/gif")
+			w.Write(buf.Bytes())
+		}
+		if r.URL.Path == "/gif" && !req.Annotations.Enabled() && !opts.Timing.NeedsAnalysis() {
+			render(analysis.Report{})
+			return
+		}
+		lookup := req.CacheOnly && r.URL.Path == "/analyze"
+		if engine == nil && lookup {
+			w.WriteHeader(http.StatusNoContent)
+			return
+		}
+		if engine == nil {
+			http.Error(w, "Run go run ./cmd/setup and restart the server to enable Stockfish.", 503)
+			return
+		}
+		positions, game, err := chessgif.GamePositions(req.PGN)
+		if err != nil {
+			http.Error(w, err.Error(), 400)
+			return
+		}
+		grading, err := req.Grading.Resolve(game.WhiteElo, game.BlackElo)
+		if err != nil {
+			http.Error(w, err.Error(), 400)
+			return
+		}
+		ctx, cancel := context.WithTimeout(r.Context(), 3*time.Minute+time.Duration(len(positions))*time.Second)
+		defer cancel()
+		analyze := engine.Analyze
+		// The browser opts into one JSON record per update. Plain /analyze
+		// requests keep the existing single-report response and status codes.
+		stream := !lookup && r.URL.Path == "/analyze" && r.Header.Get("Accept") == "application/x-ndjson"
+		enc := json.NewEncoder(w)
+		if lookup {
+			analyze = engine.Lookup
+		} else if stream {
+			w.Header().Set("Content-Type", "application/x-ndjson")
+			rc := http.NewResponseController(w)
+			analyze = engine.WithProgress(func(p analysis.Progress) {
+				if enc.Encode(p) != nil || rc.Flush() != nil {
+					cancel()
+				}
+			}).Analyze
+		}
+		result, hit, err := analyze(ctx, positions)
+		if lookup && err == nil && !hit {
+			w.WriteHeader(http.StatusNoContent)
+			return
+		}
+		if err != nil {
+			if r.Context().Err() != nil {
+				return
+			}
+			log.Println(err)
+			if stream {
+				enc.Encode(map[string]string{"error": "Analysis failed: " + err.Error()})
+				return
+			}
+			http.Error(w, "Analysis failed: "+err.Error(), 500)
+			return
+		}
+		result = result.WithGrading(grading)
+		if !stream {
+			w.Header().Set("X-Cache", map[bool]string{true: "hit", false: "miss"}[hit])
+		}
+		if r.URL.Path == "/gif" {
+			render(result)
+			return
+		}
+		if r.URL.Path == "/recap" {
+			var buf bytes.Buffer
+			if err := chessgif.WriteRecap(&buf, game, result, grading, req.Recap); err != nil {
+				http.Error(w, err.Error(), 400)
+				return
+			}
+			w.Header().Set("Content-Type", "image/png")
+			w.Header().Set("Content-Disposition", `attachment; filename="game-summary.png"`)
+			w.Write(buf.Bytes())
+			return
+		}
+		response := struct {
+			analysis.Report
+			Game    chessgif.GameInfo `json:"game"`
+			Summary analysis.Summary  `json:"summary"`
+			Grading analysis.Grading  `json:"grading"`
+		}{result, game, result.Summary(), grading}
+		if stream {
+			enc.Encode(map[string]any{"report": response, "hit": hit})
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		enc.Encode(response)
+	})
+}

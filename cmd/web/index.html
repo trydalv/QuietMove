@@ -1,0 +1,269 @@
+<!doctype html><html lang="en" class="dark"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Quiet Move · Game analysis</title>
+<script>
+// Restore an explicit light preference before the first paint.
+try{if(localStorage.getItem('studioDark')==='false')document.documentElement.classList.remove('dark')}catch{}
+</script>
+<style>/* studio style */</style>
+<header><b aria-hidden="true">♞</b><span>Quiet Move</span><small>Local workspace</small>
+<button id="watch" aria-haspopup="dialog">Live board</button>
+<button id="profiles" aria-haspopup="dialog">Import</button>
+<button id="openLibrary" aria-haspopup="dialog">Library</button>
+<button id="edit" hidden aria-expanded="true" aria-controls="input">Edit PGN</button>
+<button id="theme" title="Switch to light mode" aria-label="Dark mode" aria-pressed="true">
+<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 13a9 9 0 1 1-10-10 7 7 0 0 0 10 10Z"/></svg>
+</button></header>
+<dialog id="library" aria-labelledby="libraryTitle">
+<div class="row"><h2 id="libraryTitle">Game library</h2><button id="closeLibrary">Close</button></div>
+<div id="libraryTabs"><button id="gamesTab" aria-pressed="true">Games</button><button id="statsTab" aria-pressed="false">Player stats</button></div>
+<section id="savedGames">
+<p>Completed reviews are saved in this browser. Select a game to reopen it.</p>
+<div class="row"><input id="findGame" type="search" aria-label="Search games" placeholder="Player, event, date or opening" autofocus><button id="favorites" aria-pressed="false">★ Favorites</button></div>
+<p id="libraryCount" role="status"></p>
+<div id="games"></div>
+</section>
+<section id="statistics" hidden>
+<div class="row">
+<label>Player<select id="statsPlayer"></select></label>
+<label>Color<select id="statsColor"><option value="">Both colors</option><option>White</option><option>Black</option></select></label>
+</div>
+<p id="statsInfo" role="status"></p>
+<div id="statsBody" hidden>
+<div id="metrics"></div>
+<h3>Recent accuracy</h3>
+<div id="trend"></div>
+<p>Last 12 reviews, oldest first. Select a bar to open the game.</p>
+<h3>Openings</h3>
+<div id="openingStats"></div>
+<h3>Moves to revisit</h3>
+<div id="breakdown"></div>
+<div id="moments"></div>
+</div>
+</section>
+</dialog>
+<dialog id="viewer" class="remote" aria-labelledby="watchTitle">
+<div class="row"><h2 id="watchTitle">Live board</h2><button id="stopWatch">Close</button></div>
+<div id="matchPicker">
+<section id="schedule">
+<p>Featured classical tournaments · 60 min or longer</p>
+<div id="tourTabs"><button data-view="live" aria-pressed="true">Live</button><button data-view="upcoming" aria-pressed="false">Upcoming</button><button data-view="finished" aria-pressed="false">Recently finished</button></div>
+<div id="tours"></div>
+<details id="manualLink"><summary>Watch a Lichess game by link</summary>
+<form id="watchForm"><input id="matchID" aria-label="Lichess game link or ID" required placeholder="Lichess game link or ID" autocomplete="off"><button>Watch</button></form>
+<p>Manual links can use any time control. Moves may be delayed.</p></details>
+</section>
+<section id="roundPicker" hidden>
+<button id="allTournaments">← Tournaments</button>
+<h3 id="roundTitle"></h3>
+<p id="roundDetail"></p>
+<input type="search" id="boardFilter" placeholder="Find a player or board" aria-label="Find a player or board">
+<div id="roundGames"></div>
+</section>
+</div>
+<p id="pickerStatus" role="status"></p>
+</dialog>
+<dialog id="imports" class="remote" aria-labelledby="importTitle">
+<div class="row"><h2 id="importTitle">Import a game</h2><button id="closeImport">Close</button></div>
+<p>Find completed games on a public profile. Select a game to load its PGN for review or GIF export.</p>
+<form id="lookup">
+<select id="provider" aria-label="Chess service"><option value="lichess">Lichess</option><option value="chess">Chess.com</option></select>
+<input id="username" aria-label="Player username" placeholder="Username" required maxlength="40" autocomplete="off">
+<button id="searchPlayer">Find games</button>
+</form>
+<p id="importStatus" role="status"></p>
+<div id="profileResult" hidden>
+<div class="row"><strong id="profileName"></strong><select id="archive" aria-label="Archive month" hidden></select></div>
+<div class="row"><p id="gameCount" aria-live="polite"></p><button id="olderPublic" hidden>Load older games</button></div>
+<div id="publicFilters">
+<input id="filterPublic" type="search" placeholder="Player, date or ECO" aria-label="Filter imported games">
+<select id="publicSide" aria-label="Profile color"><option value="">Both colors</option><option>White</option><option>Black</option></select>
+<select id="publicOutcome" aria-label="Profile result"><option value="">All results</option><option>Win</option><option>Draw</option><option>Loss</option></select>
+</div>
+<div id="publicList"></div>
+</div></dialog>
+<main>
+<section id="input">
+<h1>Analyze your game</h1>
+<p>Paste a PGN to review each move with Stockfish.</p>
+<div class="setup">
+<div>
+<div class="row"><label for="pgn">Game PGN</label><button id="sample">Load sample</button></div>
+<textarea id="pgn" spellcheck="false" placeholder="1. e4 e5 2. Nf3 Nc6 …"></textarea>
+</div>
+<div>
+<fieldset aria-label="Grading">
+<label for="mode">Move grading</label>
+<select id="mode"><option value="objective">Objective · same rules for both players</option><option value="rating">Rating-aware · adjust for each player</option></select>
+<div id="ratings" hidden>
+<div class="row">
+<label>White rating<input id="whiteElo" type="number" min="1" max="4000" step="1" placeholder="Objective"></label>
+<label>Black rating<input id="blackElo" type="number" min="1" max="4000" step="1" placeholder="Objective"></label>
+</div>
+<p>Leave blank to use the PGN rating. Players without a rating use objective grading. Lower ratings get more leeway. Accuracy stays objective.</p>
+</div></fieldset>
+<div class="actions row"><button id="analyze">Analyze game</button></div>
+</div></div>
+<div id="work" hidden><progress id="progress" aria-label="Analysis progress"></progress><button id="cancel">Cancel analysis</button></div>
+<div id="status" role="status"></div>
+</section>
+<section id="results" hidden>
+<div id="broadcastBar" class="row" hidden>
+<h2 id="broadcastName"></h2>
+<button id="changeMatch">All boards</button><button id="stopFeed">Back to review</button>
+</div>
+<div class="row"><h2 id="summary"></h2><button id="train">Retry mistakes</button><button id="saveGame">Save game</button><a id="json" download="analysis.json">Download JSON ↓</a></div>
+<button id="openingMove" hidden></button>
+<p id="storageNotice" hidden role="status"></p>
+<p id="gradingNote" hidden></p>
+<div id="study">
+<div id="players">
+<div id="surface">
+<div id="meter" role="img" aria-label="Evaluation"><div></div></div>
+<div id="ranks" aria-hidden="true"></div>
+<div id="replay" role="group" tabindex="0" aria-label="Analysis board"></div>
+<div id="files" aria-hidden="true"></div>
+</div>
+<div id="transport">
+<button id="flip" aria-label="Flip board" aria-pressed="false" title="Flip board">⇅</button>
+<button id="first" aria-label="Starting position" title="Start (Home)">⇤</button>
+<button id="prev" aria-label="Previous move" title="Previous (←)">←</button>
+<output id="current"></output>
+<button id="next" aria-label="Next move" title="Next (→)">→</button>
+<button id="last" aria-label="Final position" title="End (End)">⇥</button>
+</div></div>
+<div id="review">
+<section id="broadcastInfo" hidden>
+<div class="row"><strong id="liveStatus" role="status"></strong><button id="catchUp">Latest</button></div>
+<p id="broadcastOpening"></p>
+<div id="liveAnalysis" hidden>
+<div class="row"><strong id="liveScore"></strong><button id="spectatorMode" aria-pressed="false">Spectator mode</button></div>
+<div id="liveSearch"><span id="liveDepth"></span><span id="searchState" role="status"></span><button id="runLive" hidden>Evaluate</button></div>
+<details id="liveSettings"><summary>Live analysis settings</summary>
+<label>Stockfish search per position<select id="liveBudget">
+<option value="80">Quick · 80 ms</option><option value="200" selected>Balanced · 200 ms</option><option value="600">Deeper · 600 ms</option>
+</select></label>
+<div id="liveOptions">
+<label><input type="checkbox" id="liveBar" checked>Evaluation bar</label>
+<label><input type="checkbox" id="liveNumber" checked>White’s score</label>
+<label><input type="checkbox" id="liveGraph" checked>History graph</label>
+<label><input type="checkbox" id="liveGrades" checked>Move grades</label>
+<label><input type="checkbox" id="livePick">Engine pick</label>
+<label><input type="checkbox" id="liveArrow">Best move arrow</label>
+<label><input type="checkbox" id="liveAuto" checked>Automatic updates</label>
+</div>
+<p>Live grades use one Stockfish pass. The completed review checks critical moves again.</p>
+</details>
+</div>
+<div id="finishTools" hidden><button id="analyzeFinished">Analyze game</button><button id="loadFinished">Load completed PGN</button></div>
+<p id="liveHelp">Right-drag to draw arrows or right-click to mark squares. Analysis unlocks after the game ends.</p>
+</section>
+<section id="practice" hidden>
+<div class="row"><h2>Retry mistakes</h2><button id="endTraining">Back to game</button></div>
+<div id="choices"></div>
+<div id="exercise" hidden>
+<p id="count"></p>
+<strong id="prompt"></strong>
+<p id="feedback" role="status"></p>
+<div id="comparison" hidden aria-live="polite"></div>
+<div id="trainingActions">
+<button id="hintMove">Hint</button><button id="answer">Show solution</button>
+<button id="again">Try again</button><button id="advance">Next</button>
+</div></div></section>
+<section id="variation" hidden>
+<div class="row"><h2>Variation</h2><button id="returnGame">Back to game</button></div>
+<p id="origin"></p>
+<div id="path" aria-label="Variation moves"></div>
+<div id="bookPanel" hidden>
+<strong id="bookName"></strong>
+<div id="bookSources">
+<button id="bookSource" aria-pressed="true">Opening book</button>
+<button id="savedSource" aria-pressed="false">Saved games</button>
+</div>
+<div id="bookMoves"></div>
+<small id="bookDetail"></small>
+</div>
+<div class="row"><strong id="toMove"></strong><span id="lineDepth"></span></div>
+<div id="lineStatus" role="status"></div>
+<div id="lines"></div>
+<button id="retrySearch" hidden>Retry analysis</button>
+<p>Play a move on the board or select a line to play its first move. Use ← → to review this variation. Esc returns to the game.</p>
+<p>Right-drag to draw arrows. Right-click to mark a square. Left-click to clear marks.</p>
+<p>The evaluation history and exports follow the recorded game.</p>
+</section>
+<div id="insight">
+<div class="row"><strong id="moveName"></strong><span id="moveGrade" hidden></span></div>
+<div id="moveFacts"></div>
+<p id="reason"></p>
+<div id="tactic" hidden><strong id="motif"></strong><span id="explanation"></span> <button id="showReply" hidden></button></div>
+<div class="row"><button id="explore">Explore position</button><button id="tryBest" hidden></button></div>
+</div>
+<div class="row"><h2>Moves</h2><button id="columns" aria-expanded="false">More stats</button></div>
+<div id="filters" role="group" aria-label="Filter by move quality"></div>
+<div class="table"><table><thead><tr><th>Move</th><th>Grade</th><th>Score</th><th>Engine pick</th><th>Loss</th><th>Best reply</th><th>Depth</th><th>W / D / L</th></tr></thead><tbody id="rows"></tbody></table></div>
+<div class="row"><span>Select a move or use ← → to step.</span><button id="clearFilters" hidden>Clear filters</button></div>
+</div></div>
+<dialog id="promotion"><form method="dialog"><h2>Promote pawn to</h2>
+<button value="q">Queen</button><button value="r">Rook</button><button value="b">Bishop</button><button value="n">Knight</button><button value="">Cancel</button>
+</form></dialog>
+<details id="history" open><summary>Evaluation history</summary>
+<p>Above the center line favors White. Below it favors Black. Select a position to see the evaluation.</p>
+<output id="readout" for="cursor"></output>
+<canvas id="chart" aria-label="Evaluation from the starting position to the final move"></canvas>
+<input type="range" min="0" id="cursor" aria-label="Position in game"></details>
+<p>Select a player or grade to filter the move list. Select the player again to show both sides.</p>
+<details><summary>How are moves graded?</summary>
+<p>Accuracy is this app’s estimate. Each decision scores 100 × exp(−5 × expected points lost), averaged by player. Forced replies are excluded. A dash means there were no decisions to grade. Engine estimates can be generous in positions already won or lost.</p>
+<p>Forced means there was just one legal move. Best means the engine chose this move or it delivered checkmate. Both count as zero loss.</p>
+<p>Stockfish checks selected positions again with two candidate moves. Great rewards a clear gap over the next choice. Only Move preserves a win or avoids a likely loss when alternatives fall short. Brilliant recognizes a sound sacrifice. Missed Win marks a lost winning opportunity. These are estimates from a limited search.</p>
+<p>Objective grades use the mover’s drop in expected score (win probability plus half the draw probability). Excellent is below 2%, Good starts at 2%, Inaccuracy at 5%, Mistake at 10% and Blunder at 20%. Short searches can miss tactics, and large advantages can mask errors.</p>
+<p>Rating-aware mode uses a coaching rule for those four thresholds. Below 1000 they are multiplied by 1.5, from 1000 to 1399 by 1.25, from 1400 to 1799 by 1, from 1800 to 2199 by 0.9, and from 2200 by 0.8. Best, forced and special grades stay the same.</p>
+<p>Engine pick shows the recommendation before the move. Score and W / D / L are for White after the move, in pawns and results per 1,000 respectively. M indicates mate. Best reply is the next player's move in coordinate notation.</p></details>
+<div id="recapTools">
+<select aria-label="Summary image contents" id="recapType">
+<option value="both">Summary and graph</option>
+<option value="summary">Summary only</option>
+<option value="graph">Graph only</option>
+</select>
+<button id="downloadRecap">Download PNG ↓</button>
+<span id="recapStatus" role="status"></span>
+</div>
+</section>
+<details id="export">
+<summary>Export as GIF</summary>
+<div class="exportGrid">
+<section>
+<div class="row"><label>Board width<select id="size"><option>400</option><option>640</option><option selected>800</option><option>1024</option></select></label>
+<label>Base time (sec)<input id="delay" type="number" required step="0.01" min="0.01" max="655.35" value="1"></label></div>
+<label>Playback<select id="pace">
+<option value="fixed">Fixed speed</option>
+<option value="highlights">Highlights · linger on key moves</option>
+<option value="quick">Quick recap · faster regular moves</option>
+<option value="custom">Custom timing</option>
+</select></label>
+<div id="timingPanel" hidden>
+<p id="timingSummary"></p>
+<details id="editor"><summary>Edit durations in seconds</summary>
+<p>Set the total time for each frame. Blank fields use the base time. The final hold is a minimum unless checkmate has its own duration.</p>
+<div id="timingGrid"></div>
+<button id="clearTiming">Clear overrides</button></details></div>
+<fieldset aria-label="GIF annotations">
+<div class="row"><h2>GIF annotations</h2><button id="toggle" type="button">Select all</button></div>
+<div class="options">
+<label><input type="checkbox" id="badges">Move badges</label>
+<label><input type="checkbox" id="bar">Evaluation bar</label>
+<label><input type="checkbox" id="score">Score for White</label>
+<label><input type="checkbox" id="arrows">Best move arrows</label>
+</div>
+<p>Annotations use local Stockfish analysis. Arrows show a better move after a mistake, blunder or missed win.</p>
+</fieldset>
+<div class="actions row"><button id="render">Create GIF</button></div>
+<div id="gifStatus" role="status"></div>
+</section>
+<section><div class="row"><h2>GIF preview</h2><a hidden id="save" download="game.gif">Download GIF ↓</a></div>
+<div id="board"><div id="placeholder"><div><span aria-hidden="true">♞</span><strong>Game preview</strong>
+<p id="hint">Choose Create GIF to preview your game.</p></div></div>
+<img hidden id="preview" alt="Animated replay of the pasted chess game"></div></section>
+</div>
+</details>
+</main>
+<script>/* studio script */</script></html>

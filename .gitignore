@@ -1,0 +1,7 @@
+/engines/
+/cache/
+/*.exe
+/chessgif
+/temp/
+/test.gif
+/handoff/

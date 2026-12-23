@@ -1,0 +1,8 @@
+{
+  "inputPath": "sample.pgn",
+  "outputPath": "temp/output.gif",
+  "boardSize": 800,
+  "frameDuration": 1000,
+  "showMoveNumbers": true,
+  "showPlayerNames": true
+}

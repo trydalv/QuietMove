@@ -1,0 +1,188 @@
+// Training reuses the variation board. The recorded move and evaluation
+// remain hidden until the player solves the position or asks for the answer.
+function setupPractice(positions,button,enter,exit,clear,replayChoice,resetChoice){
+ const panel=el('practice'),choices=el('choices'),feedback=el('feedback')
+ const errors=positions.map((p,i)=>i).filter(i=>['Mistake','Blunder','Missed Win'].includes(positions[i].review?.label))
+ let queue=[],step=0,solved=0,locked=false,finished=false
+ const original=()=>positions[queue[step]]
+ const before=()=>positions[queue[step]-1]
+ const comparison=el('comparison')
+ let showingPlayed=false,lastComparison
+ el('train').textContent='Retry mistakes · '+errors.length
+ el('train').disabled=!errors.length
+ el('train').title=errors.length?'Practice mistakes, blunders and missed wins':'No mistakes, blunders or missed wins in this review'
+ el('endTraining').onclick=exit
+ el('train').onclick=()=>{
+  exit()
+  panel.hidden=false
+  el('results').classList.add('trainingGame')
+  el('review').classList.add('training')
+  el('exercise').hidden=true
+  choices.hidden=false
+  choices.replaceChildren()
+  const intro=document.createElement('p')
+  intro.textContent='Choose a side to practice mistakes, blunders and missed wins.'
+  choices.append(intro)
+  for(const side of ['White','Black','Both sides']){
+   const items=errors.filter(i=>side==='Both sides'||positions[i].review.side===side)
+   if(!items.length||side==='Both sides'&&choices.children.length<3)continue
+   choices.append(button(side+' · '+items.length,()=>{
+    queue=items
+    step=0
+    solved=0
+    choices.hidden=true
+    el('exercise').hidden=false
+    start()
+   }))
+  }
+ }
+ function count(){
+  el('count').textContent='Position '+(step+1)+' of '+queue.length+' · '+solved+' solved'
+ }
+ function start(){
+  showingPlayed=false
+  lastComparison=null
+  comparison.hidden=true
+  locked=false
+  finished=false
+  const side=original().review.side
+  count()
+  el('prompt').textContent=side+' to move'
+  feedback.textContent='Find a stronger move. Drag a piece or select its starting square and destination.'
+  el('hintMove').hidden=el('answer').hidden=false
+  el('again').hidden=true
+  el('advance').textContent=step+1===queue.length?'Skip and finish':'Skip'
+  enter(queue[step]-1)
+ }
+ function compare({p,lines,tactic,frame}){
+  if(lastComparison?.p===p&&lastComparison.lines===lines)return
+  lastComparison={p,lines}
+  const focused=comparison.contains(document.activeElement)?document.activeElement.dataset.choice:null
+  const game=original(),side=game.review.side
+  const opponent=side==='White'?'Black':'White'
+  comparison.hidden=false
+  comparison.replaceChildren('Evaluation for White · + favors White, − favors Black')
+  function card(label,position,detail,line,played=false){
+   const article=button('',()=>{
+    showingPlayed=played
+    for(const card of comparison.querySelectorAll('button'))card.setAttribute('aria-pressed',card===article)
+    replayChoice(played)
+   }),title=document.createElement('strong')
+   article.dataset.choice=played?'played':'solution'
+   article.setAttribute('aria-pressed',played===showingPlayed)
+   article.title='Replay '+position.after+' on the board'
+   const score=document.createElement('span')
+   const end=position.unit||position.terminal?scoreText(position):'…'
+   score.textContent=scoreText(before())+' → '+end
+   title.append(label,score)
+   article.append(title,detail)
+   if(line){
+    const continuation=document.createElement('span')
+    continuation.className='line'
+    continuation.textContent=line
+    article.append(continuation)
+   }
+   comparison.append(article)
+   if(focused===article.dataset.choice)article.focus({preventScroll:true})
+  }
+  const reply=positions[queue[step]+1]?.review?.recommendedSAN||game.bestMove
+  const problem=game.review.tactic?.detail||game.review.reason||
+   (reply?'Stockfish recommends '+reply+' for '+opponent+'.':'')
+  card('Played · '+game.after,game,problem,reply&&!problem.includes(reply)?'Engine reply · '+reply:'',true)
+  const pick=p.played===before().bestMove
+  let why='Checking the continuation…'
+  if(p.terminal)why=p.terminal==='checkmate'?side+' delivers checkmate.':'This secures a draw.'
+  else if(lines){
+   const best=lines[0]
+   const sign=side==='White'?1:-1
+   const knightTargets=[]
+   const board=frame.board,to=frame.to
+   if(board[to]?.kind.toLowerCase()==='n'){
+    const names={p:'pawn',b:'bishop',n:'knight',q:'queen',r:'rook',k:'king'}
+    board.forEach(({kind},sq)=>{
+     const dx=sq%8-to%8,dy=Math.floor(sq/8)-Math.floor(to/8)
+     if(dx*dx+dy*dy===5&&(kind===kind.toUpperCase())===(side==='Black'))
+      knightTargets.push('the '+names[kind.toLowerCase()]+' on '+'abcdefgh'[sq%8]+(8-Math.floor(sq/8)))
+    })
+   }
+   if(tactic)why=tactic.detail
+   else if(best.unit==='mate')why=(best.value*sign>0?side:opponent)+' has a forced mate in '+Math.abs(best.value)+'.'
+   else if(game.unit==='mate'&&game.value*sign<0)why='Stockfish no longer sees a forced mate for '+opponent+'.'
+   else if(reply&&!p.legal.includes(game.bestMove))why=opponent+' can no longer play '+reply+' from the same square. Stockfish now suggests '+best.san[0]+'.'
+   else if(knightTargets.length)why='The knight on '+p.played.slice(2,4)+' attacks '+knightTargets.join(' and ')+'.'
+   else if(p.after.endsWith('+'))why=opponent+' must respond to the check. Stockfish suggests '+best.san[0]+'.'
+   else if(game.unit==='cp'&&(p.value-game.value)*sign>0){
+    const gain=((p.value-game.value)*sign/100).toFixed(2)
+    why=side+' gets a position rated '+gain+' pawns better than in the game, even after '+opponent+' replies with '+best.san[0]+'.'
+   }else why='The fresh search shows no clear gain over the recorded move. '+opponent+' can reply with '+best.san[0]+'.'
+  }
+  card((pick?'Engine pick · ':'Your move · ')+p.after,p,why,lines?'Possible line · '+lines[0].san.join(' '):'')
+ }
+ function reveal(success,text){
+  if(locked)return
+  locked=true
+  clear()
+  if(success)solved++
+  count()
+  feedback.textContent=text
+  if(success)el('prompt').textContent='Solved'
+  el('hintMove').hidden=el('answer').hidden=el('again').hidden=true
+  el('advance').textContent=step+1===queue.length?'Finish':'Next position'
+ }
+ el('hintMove').onclick=()=>{
+  feedback.textContent='Look at the piece on '+before().bestMove.slice(0,2)+'.'
+  el('hintMove').hidden=true
+ }
+ el('answer').onclick=()=>{
+  reveal(false,'Solution · '+original().review.recommendedSAN)
+  el('prompt').textContent='Engine solution'
+  enter(queue[step]-1,before().bestMove)
+ }
+ el('again').onclick=start
+ el('advance').onclick=()=>{
+  resetChoice()
+  if(finished){step=solved=0;start();return}
+  if(step+1<queue.length){step++;start();return}
+  locked=finished=true
+  comparison.hidden=true
+  clear()
+  el('count').textContent='Practice complete'
+  el('prompt').textContent=solved+' of '+queue.length+' solved'
+  feedback.textContent='Moves solved with hints count. Revealed or skipped positions do not.'
+  el('hintMove').hidden=el('answer').hidden=el('again').hidden=true
+  el('advance').textContent='Practice again'
+ }
+ function render(entry,index){
+  if(!index||finished)return
+  const {p,lines}=entry
+  const best=before().bestMove
+  if(locked){
+   if(p.played===best)compare(entry)
+   return
+  }
+  if(p.played===best||p.terminal==='checkmate'){
+   reveal(true,p.after+(p.terminal==='checkmate'?' is checkmate!':' matches Stockfish’s choice.'))
+   compare(entry)
+   return
+  }
+  if(!lines&&!p.terminal)return
+  const side=original().review.side
+  const expected=wdl=>(wdl[side==='White'?0:2]+wdl[1]/2)/1000
+  const score=p.terminal?0.5:expected(lines[0].wdl)
+  const loss=expected(before().wdl)-score
+  if(p.played!==original().played&&loss<=0.02){
+   reveal(true,p.after+' is a strong alternative. Stockfish originally preferred '+original().review.recommendedSAN+'.')
+   compare(entry)
+   return
+  }
+  feedback.textContent=scoreText(before())+' → '+scoreText(p)+' (White)\n'+p.after+(p.played===original().played?' repeats the game move.':score>expected(original().wdl)?' improves on the game move. Look for an even stronger option.':' leaves room for improvement.')+
+   (lines?' Stockfish replies with '+lines[0].san[0]+'.':' The position is drawn.')
+  el('again').hidden=false
+ }
+ function close(){
+  panel.hidden=true
+  el('review').classList.remove('training')
+  el('results').classList.remove('trainingGame')
+ }
+ return {get active(){return !panel.hidden},get locked(){return locked},render,close,error(text){feedback.textContent=text;el('again').hidden=false}}
+}
