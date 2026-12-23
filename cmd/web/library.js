@@ -1,10 +1,11 @@
-// Lichess ECO positions from notnil/chess v1.10.0, indexed without move clocks or EP.
+// Opening keys include only legally capturable en passant targets.
+function bookKey(p){return p.fen.split(' ',3).join(' ')+(p.ep?' '+p.ep:'')}
 const openingBook=new Map()
 for(const [key,code,name] of [/* opening positions */])
  openingBook.set(key,{code,name})
 
 function identifyOpening(data){
- const key=p=>p.fen.split(' ',3).join(' ')
+ const key=bookKey
  const positions=data.positions
  if(key(positions[0])!=='rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq')return null
  let match=null
@@ -162,7 +163,7 @@ const library=(()=>{
       seenGames.add(gameKey)
       const seenPositions=new Set()
       for(let i=0;i<Math.min(data.positions.length-1,50);i++){
-       const key=data.positions[i].fen.split(' ',3).join(' ')
+       const key=bookKey(data.positions[i])
        if(seenPositions.has(key))continue
        seenPositions.add(key)
        const {played,after}=data.positions[i+1]

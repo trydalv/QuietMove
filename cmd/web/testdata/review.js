@@ -110,6 +110,16 @@ async function reviewChecks(){
  check((await library.duePositions()).length===1,'missing practice position')
  library.schedule(ps[0],true,false)
  check((await library.duePositions()).length===0,'solved position due immediately')
+ const show=studyNotes(data,pgn)
+ show(0)
+ el('note').value='Try {this} ♟'
+ el('note').oninput()
+ el('savedLines').saveLine(0,'1. d4 1... d5')
+ const annotated=show.annotated()
+ check(annotated.includes('(1. d4 1... d5)')&&(await publicGame('/validate',{pgn:annotated})).length===3,'PGN export')
+ localStorage.clear()
+ studyNotes(data,annotated)(0)
+ check(el('note').value==='Try {this} ♟'&&el('savedLines').textContent.includes('d4'),'note round trip')
 }
 function finishChecks(result){
  document.body=document.createElement('body')

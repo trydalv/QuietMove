@@ -187,6 +187,7 @@ try{if(localStorage.getItem('studioDark')==='false')document.documentElement.cla
 <div class="row"><h2>Variation</h2><button id="returnGame">Back to game</button></div>
 <p id="origin"></p>
 <div id="path" aria-label="Variation moves"></div>
+<button id="keepLine">Save variation</button>
 <div id="bookPanel" hidden>
 <strong id="bookName"></strong>
 <div id="bookSources">
@@ -211,6 +212,9 @@ try{if(localStorage.getItem('studioDark')==='false')document.documentElement.cla
 <p id="reason"></p>
 <div id="tactic" hidden><strong id="motif"></strong><span id="explanation"></span> <button id="showReply" hidden></button></div>
 <div class="row"><button id="explore">Explore position</button><button id="tryBest" hidden></button></div>
+<details id="studyNotes"><summary>Notes and saved lines</summary>
+<textarea id="note" maxlength="2000" aria-label="Position note" placeholder="What did you notice here?"></textarea>
+<small id="noteState" role="status"></small><div id="savedLines"></div></details>
 </div>
 <div class="row"><h2>Moves</h2><button id="columns" aria-expanded="false">More stats</button></div>
 <div id="filters" role="group" aria-label="Filter by move quality"></div>
@@ -241,6 +245,7 @@ try{if(localStorage.getItem('studioDark')==='false')document.documentElement.cla
 <option value="graph">Graph only</option>
 </select>
 <button id="downloadRecap">Download PNG ↓</button>
+<button id="downloadPGN">Annotated PGN ↓</button>
 <span id="recapStatus" role="status"></span>
 </div>
 </section>
@@ -250,6 +255,13 @@ try{if(localStorage.getItem('studioDark')==='false')document.documentElement.cla
 <section>
 <div class="row"><label>Board width<select id="size"><option>400</option><option>640</option><option selected>800</option><option>1024</option></select></label>
 <label>Base time (sec)<input id="delay" type="number" required step="0.01" min="0.01" max="655.35" value="1"></label></div>
+<details><summary>Orientation, pieces and move range</summary>
+<div class="row"><label>View from<select id="gifView"><option value="white">White</option><option value="black">Black</option></select></label>
+<label>Pieces<select id="gifTheme"><option value="">Classic</option><option value="jade">Jade</option><option value="walnut">Walnut</option></select></label></div>
+<div class="row"><label>From half-move<input id="gifFrom" type="number" min="0" step="1" placeholder="Start"></label>
+<label>Through half-move<input id="gifTo" type="number" min="1" step="1" placeholder="End"></label></div>
+<label><input id="smooth" type="checkbox"> Animate piece movement</label>
+<p>0 is the starting position. 1 is White’s first move in a standard game. Shorter ranges use less memory.</p></details>
 <label>Playback<select id="pace">
 <option value="fixed">Fixed speed</option>
 <option value="highlights">Highlights · linger on key moves</option>

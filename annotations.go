@@ -113,16 +113,24 @@ func drawBar(img *image.Paletted, e analysis.Evaluation, cell, width int) {
 	draw.Draw(img, image.Rect(0, mid, width/2, mid+max(1, cell/50)), image.NewUniform(gold), image.Point{}, draw.Src)
 }
 
-func (a Annotations) draw(img *image.Paletted, r *replay, report analysis.Report, i, cell, offset int, face font.Face) []string {
+func (a Annotations) draw(img *image.Paletted, r *replay, report analysis.Report, i, cell, offset int, face font.Face, flip bool) []string {
 	e := report.Positions[i]
 	if a.Bar {
 		drawBar(img, e, cell, offset)
+		if flip {
+			for y := cell; y < 5*cell; y++ {
+				for x := 0; x < offset; x++ {
+					j, k := img.PixOffset(x, y), img.PixOffset(x, 10*cell-1-y)
+					img.Pix[j], img.Pix[k] = img.Pix[k], img.Pix[j]
+				}
+			}
+		}
 	}
 	var notes []string
 	if i > 0 && a.Arrows && (e.Review.Label == "Mistake" || e.Review.Label == "Blunder" || e.Review.Label == "Missed Win") {
 		for _, m := range r.positions[i-1].ValidMoves() {
 			if m.String() == report.Positions[i-1].Best {
-				drawArrow(img, m, cell, offset)
+				drawArrow(img, m, cell, offset, flip)
 				notes = append(notes, "Try "+e.Review.Recommended)
 				break
 			}
@@ -131,7 +139,7 @@ func (a Annotations) draw(img *image.Paletted, r *replay, report analysis.Report
 	if i > 0 && a.Badges {
 		for _, b := range badges {
 			if b.label == e.Review.Label {
-				drawBadge(img, b, r.moves[i-1].S2(), cell, offset, face)
+				drawBadge(img, b, oriented(r.moves[i-1].S2(), flip), cell, offset, face)
 				notes = append(notes, b.label)
 				break
 			}
@@ -208,8 +216,9 @@ func BadgeStyles() ([]BadgeStyle, error) {
 	return styles, nil
 }
 
-func drawArrow(img *image.Paletted, m *chess.Move, cell, offset int) {
+func drawArrow(img *image.Paletted, m *chess.Move, cell, offset int, flip ...bool) {
 	center := func(s chess.Square) image.Point {
+		s = oriented(s, len(flip) > 0 && flip[0])
 		return image.Pt(offset+int(s.File())*cell+cell/2, (8-int(s.Rank()))*cell+cell/2)
 	}
 	start, end := center(m.S1()), center(m.S2())

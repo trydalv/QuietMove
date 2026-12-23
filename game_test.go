@@ -2,6 +2,13 @@ package chessgif
 
 import "testing"
 
+func TestOpeningEP(t *testing.T) {
+	ps, err := Positions("1. e4 a6 2. e5 d5")
+	if err != nil || ps[1].EP != "" || ps[4].EP != "d6" {
+		t.Fatal(err, ps)
+	}
+}
+
 func TestAutomaticDraw(t *testing.T) {
 	ps, err := Positions("[FEN \"7k/8/8/8/8/8/p7/7K b - - 0 42\"]\n42... a1=N")
 	if err != nil || ps[1].Terminal != "draw" {

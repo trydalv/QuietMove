@@ -1,4 +1,7 @@
-#results.frozen #history,.broadcast #critical{display:none}
+#results.frozen #history,.broadcast #critical,.broadcast #keepLine{display:none}
+#note{height:84px;margin-bottom:4px}
+#savedLines button{margin:4px 3px 0 0}
+#studyNotes{margin-top:12px}
 #setupNotice{padding:.8rem 5%;background:var(--soft);color:var(--ink)}
 #engineDetails{white-space:pre-line;line-height:1.8}
 #engineDialog{overflow-wrap:anywhere}

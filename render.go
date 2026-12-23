@@ -19,6 +19,11 @@ import (
 )
 
 type Options struct {
+	From            int    `json:"from,omitempty"`
+	To              int    `json:"to,omitempty"`
+	Flip            bool   `json:"flip,omitempty"`
+	Smooth          bool   `json:"smooth,omitempty"`
+	Theme           string `json:"theme,omitempty"`
 	Timing          Timing `json:"timing,omitempty"`
 	BoardSize       int    `json:"boardSize"`
 	FrameDuration   int    `json:"frameDuration"` // milliseconds per position
@@ -117,7 +122,17 @@ func (r *replay) dimensions(o Options, a Annotations) (int, int, error) {
 	if o.ShowPlayerNames && (r.tags["White"] != "" || r.tags["Black"] != "") {
 		height += cell
 	}
-	frames := len(r.positions)
+	end := o.To
+	if end == 0 {
+		end = len(r.moves)
+	}
+	if o.From < 0 || end < o.From || end > len(r.moves) {
+		return 0, 0, fmt.Errorf("choose a range from 0 to %d half-moves", len(r.moves))
+	}
+	frames := end - o.From + 1
+	if o.Smooth {
+		frames += 3 * (frames - 1)
+	}
 	if frames > (512<<20)/(width*height) {
 		return 0, 0, fmt.Errorf("game exceeds 512 MiB frame budget, reduce boardSize")
 	}
@@ -157,21 +172,25 @@ func (r *replay) renderFrames(ctx context.Context, o Options, a Annotations, rep
 	if a.Badges || a.Arrows {
 		p = annotationPalette(p)
 	}
-	anim := &gif.GIF{Delay: delays, Config: image.Config{ColorModel: p, Width: width, Height: height}}
+	anim := &gif.GIF{Config: image.Config{ColorModel: p, Width: width, Height: height}}
 	type tile struct {
 		piece chess.Piece
 		shade int
 	}
 	cache := map[tile]*image.Paletted{}
 	last := make(map[chess.Color]moveCaption, 2)
+	sprites := map[chess.Piece]*image.Paletted{}
 	for i, pos := range r.positions {
+		if i < o.From || o.To > 0 && i > o.To {
+			continue
+		}
 		if err := ctx.Err(); err != nil {
 			return nil, err
 		}
 		frame := image.NewPaletted(image.Rect(0, 0, width, height), p)
 		for row := 0; row < 8; row++ {
 			for col := 0; col < 8; col++ {
-				sq := chess.NewSquare(chess.File(col), chess.Rank(7-row))
+				sq := oriented(chess.NewSquare(chess.File(col), chess.Rank(7-row)), o.Flip)
 				key := tile{pos.Board().Piece(sq), (row + col) % 2}
 				if i > 0 && (sq == r.moves[i-1].S1() || sq == r.moves[i-1].S2()) {
 					key.shade += 2
@@ -188,13 +207,30 @@ func (r *replay) renderFrames(ctx context.Context, o Options, a Annotations, rep
 		}
 		var notes []string
 		if a.Enabled() {
-			notes = a.draw(frame, r, report, i, cell, offset, title)
+			notes = a.draw(frame, r, report, i, cell, offset, title, o.Flip)
 		}
 		// Keep the annotation colors out of the text and piece antialiasing.
 		header := *frame
 		header.Palette = base
 		r.header(&header, i, o, title, detail, notes, last)
+		if o.Smooth && i > o.From && delays[i] >= 10 {
+			d := min(5, delays[i]/5)
+			r.animate(anim, frame, i, o, cell, offset, sprites, d)
+			delays[i] -= 3 * d
+		}
+		anim.Delay = append(anim.Delay, delays[i])
 		anim.Image = append(anim.Image, frame)
+	}
+	// Change only the gray ramp used for pieces, after quantization.
+	if o.Theme == "walnut" || o.Theme == "jade" {
+		for i := len(base) - 64; i < len(base); i++ {
+			v := int(base[i].(color.RGBA).R)
+			if o.Theme == "walnut" {
+				p[i] = color.RGBA{uint8(min(255, v+23)), uint8(v * 9 / 10), uint8(v * 3 / 4), 255}
+			} else {
+				p[i] = color.RGBA{uint8(v * 4 / 5), uint8(min(255, v+19)), uint8(v), 255}
+			}
+		}
 	}
 	return anim, nil
 }
@@ -247,6 +283,9 @@ func (r *replay) header(img *image.Paletted, i int, o Options, title, detail fon
 		y, player := 0, chess.Black
 		if side == "White" {
 			y, player = 9*h, chess.White
+		}
+		if o.Flip {
+			y = 9*h - y
 		}
 		name := r.tags[side]
 		if name == "" || name == "?" {

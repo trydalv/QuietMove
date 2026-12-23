@@ -70,6 +70,11 @@ function setupVariation({board,tiles,men,positions,frames,paint,place,values,ori
  el('returnGame').onclick=exit
  el('retrySearch').onclick=()=>load()
  el('deepSearch').onclick=()=>load(null,false,true)
+ el('keepLine').onclick=()=>{
+  const line=trail.slice(1,index+1).map(v=>v.p.after).join(' ')
+  if(line&&el('savedLines').saveLine(base,line))el('keepLine').textContent='Variation saved'
+  else el('keepLine').textContent='Could not save variation'
+ }
  function seek(i){
   if(practice.active)return
   if(i<0||i>=trail.length)return
@@ -99,6 +104,8 @@ function setupVariation({board,tiles,men,positions,frames,paint,place,values,ori
    return
   }
   const path=el('path')
+  el('keepLine').disabled=!index
+  el('keepLine').textContent='Save variation'
   path.replaceChildren()
   trail.forEach(({p},i)=>{
    const b=button(i?p.after:'Start',()=>seek(i))
@@ -120,7 +127,7 @@ function setupVariation({board,tiles,men,positions,frames,paint,place,values,ori
    branchesPromise??=fetch('/branches').then(res=>res.json()).catch(()=>{branchesPromise=null;return {}})
    const [book,history]=await Promise.all([branchesPromise,library.history()])
    if(sequence!==bookSequence||node()?.p!==p||practice.active||!board.isConnected||el('variation').hidden)return
-   const key=p.fen.split(' ',3).join(' ')
+   const key=bookKey(p)
    const entries=Object.values(book[key]||{}).filter(b=>p.legal.includes(b.Move)).sort((a,b)=>b.Count-a.Count)
    const saved=[...(history.get(key)?.values()||[])].filter(b=>p.legal.includes(b.move)).sort((a,b)=>b.total-a.total)
    if(!entries.length&&!saved.length)return

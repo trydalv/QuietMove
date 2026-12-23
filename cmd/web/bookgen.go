@@ -4,6 +4,7 @@
 package main
 
 import (
+	"chessgif"
 	"encoding/csv"
 	"encoding/json"
 	"os"
@@ -18,6 +19,10 @@ func check(err error) {
 	if err != nil {
 		panic(err)
 	}
+}
+
+func bookKey(p *chess.Position) string {
+	return strings.TrimSpace(strings.Join(strings.Fields(p.String())[:3], " ") + " " + chessgif.LegalEP(p))
 }
 
 func main() {
@@ -38,11 +43,10 @@ func main() {
 	var names [][]string
 	for _, row := range rows[1:] {
 		end := strings.Join(strings.Fields(row[4])[:3], " ")
-		names = append(names, []string{end, row[0], row[1]})
 		p := chess.StartingPosition()
 		seen := map[string]bool{}
 		for _, uci := range strings.Fields(row[3]) {
-			key := strings.Join(strings.Fields(p.String())[:3], " ")
+			key := bookKey(p)
 			if index[key] == nil {
 				index[key] = map[string]*branch{}
 			}
@@ -69,6 +73,7 @@ func main() {
 		if strings.Join(strings.Fields(p.String())[:3], " ") != end {
 			panic("Opening position mismatch in " + row[1])
 		}
+		names = append(names, []string{bookKey(p), row[0], row[1]})
 	}
 	out, err := json.Marshal(index)
 	check(err)

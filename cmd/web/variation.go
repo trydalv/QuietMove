@@ -25,6 +25,7 @@ func serveVariation(w http.ResponseWriter, r *http.Request, engine *analysis.Ana
 		return
 	}
 	state := branchPosition{Position: analysis.Position{FEN: g.Position().String(), Label: "Start"}, Legal: []string{}}
+	state.EP = chessgif.LegalEP(g.Position())
 	if all := g.Moves(); len(all) > 0 {
 		before := g.Positions()[len(all)-1]
 		last := all[len(all)-1]

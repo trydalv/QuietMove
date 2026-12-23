@@ -42,7 +42,7 @@ func CommentedPositions(pgn string, comment func(int, string)) ([]analysis.Posit
 	}
 	list := make([]analysis.Position, len(r.positions))
 	for i, pos := range r.positions {
-		p := analysis.Position{FEN: pos.String(), Label: "Start"}
+		p := analysis.Position{FEN: pos.String(), Label: "Start", EP: LegalEP(pos)}
 		if i > 0 {
 			p.Label = r.labels[i-1]
 			p.Move = r.moves[i-1].String()
@@ -61,4 +61,16 @@ func CommentedPositions(pgn string, comment func(int, string)) ([]analysis.Posit
 	}
 	return list, GameInfo{White: r.tags["White"], Black: r.tags["Black"], Result: r.result,
 		WhiteElo: pgnRating(r.tags["WhiteElo"]), BlackElo: pgnRating(r.tags["BlackElo"])}, nil
+}
+
+// LegalEP omits nominal targets when no legal capture exists, including pins.
+func LegalEP(pos *chess.Position) string {
+	if pos.EnPassantSquare() != chess.NoSquare {
+		for _, m := range pos.ValidMoves() {
+			if m.HasTag(chess.EnPassant) {
+				return m.S2().String()
+			}
+		}
+	}
+	return ""
 }

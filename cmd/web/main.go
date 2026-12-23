@@ -36,6 +36,9 @@ var practiceJS []byte
 //go:embed studio.js
 var studioJS []byte
 
+//go:embed notes.js
+var notesJS []byte
+
 //go:embed library.js
 var libraryJS []byte
 
@@ -85,6 +88,7 @@ func studioPage() ([]byte, error) {
 	}
 	stylesCSS := bytes.Replace(studioCSS, []byte("/* grade styles */"), []byte(css.String()), 1)
 	js := bytes.Replace(studioJS, []byte("/* replay code */"), replayJS, 1)
+	js = bytes.Replace(js, []byte("/* study notes */"), notesJS, 1)
 	js = bytes.Replace(js, []byte("/* variation code */"), variationJS, 1)
 	js = bytes.Replace(js, []byte("/* practice code */"), practiceJS, 1)
 	js = bytes.Replace(js, []byte("/* library code */"), libraryJS, 1)
@@ -173,17 +177,20 @@ func (s *workspace) handler() http.Handler {
 			return
 		}
 		var req struct {
-			PGN         string
-			Ply         int
-			Moves       []string
-			LegalOnly   bool
-			Deep        bool
-			CacheOnly   bool
-			Size, Delay int
-			Annotations chessgif.Annotations
-			Timing      chessgif.Timing
-			Grading     analysis.Grading
-			Recap       chessgif.RecapOptions
+			PGN          string
+			Ply          int
+			Moves        []string
+			LegalOnly    bool
+			Deep         bool
+			CacheOnly    bool
+			Size, Delay  int
+			From, To     int
+			Flip, Smooth bool
+			Theme        string
+			Annotations  chessgif.Annotations
+			Timing       chessgif.Timing
+			Grading      analysis.Grading
+			Recap        chessgif.RecapOptions
 		}
 		data, err := io.ReadAll(http.MaxBytesReader(w, r.Body, 128<<10))
 		if err != nil || json.Unmarshal(data, &req) != nil {
@@ -232,6 +239,7 @@ func (s *workspace) handler() http.Handler {
 		}
 		opts := chessgif.DefaultOptions()
 		opts.BoardSize, opts.FrameDuration, opts.Timing = req.Size, req.Delay, req.Timing
+		opts.From, opts.To, opts.Flip, opts.Smooth, opts.Theme = req.From, req.To, req.Flip, req.Smooth, req.Theme
 		if r.URL.Path == "/gif" {
 			if err := chessgif.CheckFrameBudget(req.PGN, opts, req.Annotations); err != nil {
 				http.Error(w, err.Error(), 400)

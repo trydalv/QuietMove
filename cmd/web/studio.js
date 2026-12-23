@@ -1,5 +1,6 @@
 const el=id=>document.getElementById(id)
 /* replay code */
+/* study notes */
 /* variation code */
 /* practice code */
 /* library code */
@@ -58,6 +59,7 @@ el('home').onclick=()=>{
  window.scrollTo(0,0)
 }
 function reset(){
+ el('gifFrom').value=el('gifTo').value=''
  stopWatching()
  lastReview=null
  leaveVariation()
@@ -144,6 +146,7 @@ function overview(data){
  slider.max=last
  slider.value=0
  const showBoard=setupReplay(data.positions,values)
+ const notes=studyNotes(data,el('pgn').value)
  const critical=data.positions.flatMap((p,i)=>['Mistake','Blunder','Missed Win','Only Move','Brilliant'].includes(p.review?.label)?[i]:[])
  el('critical').hidden=!critical.length
  function jumpCritical(direction){
@@ -157,6 +160,7 @@ function overview(data){
  el('nextCritical').onclick=()=>jumpCritical(1)
  function draw(event){
   const index=+slider.value,p=data.positions[index]
+  notes(index)
   el('prevCritical').disabled=!critical.some(i=>i<index)
   el('nextCritical').disabled=!critical.some(i=>i>index)
   el('readout').textContent=p.after+' · '+scoreText(p)+(p.review?' · '+p.review.label:'')
@@ -382,6 +386,7 @@ async function run(action){
   }
  }
  if(action==='gif'){
+  if(!el('gifFrom').reportValidity()||!el('gifTo').reportValidity())return
   if(!el('delay').reportValidity())return
   if(el('pace').value!=='fixed')for(const input of timingFields.values())if(!input.validity.valid){
    el('editor').open=true
@@ -424,6 +429,7 @@ async function run(action){
   cancel.onclick=()=>controller.abort()
   el('hint').textContent=progress
   Object.assign(payload,{size:+el('size').value,delay:Math.round(+el('delay').value*1000),annotations,timing:durations})
+  Object.assign(payload,{from:+el('gifFrom').value,to:+el('gifTo').value,flip:el('gifView').value==='black',theme:el('gifTheme').value,smooth:el('smooth').checked})
  }else if(sample)payload.cacheOnly=true
  else return await analyzeGame(payload)
  const res=await fetch('/'+action,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload),signal:controller.signal})

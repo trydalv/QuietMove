@@ -52,8 +52,10 @@ Try Library → Practice due positions. Progress stays in local browser storage.
 
 ## Beta 9 — variations and sharing
 
-- [ ] QM-023 Include legal en passant rights in opening keys and regenerate the book with matching lookup rules.
-- [ ] Save notes and variations, round-trip annotated PGNs and add GIF range, orientation, piece themes and smooth movement.
+- [x] QM-023 Include legal en passant rights in opening keys and regenerate the book with matching lookup rules.
+- [x] Save notes and variations, round-trip annotated PGNs and add GIF range, orientation, piece themes and smooth movement.
+
+Regenerate opening assets with `go generate ./cmd/web`. Browser coverage exports a saved variation and a note with punctuation, clears isolated test storage, reimports the PGN and compares both. GIF coverage includes a flipped 3-position clip with castling, movement and preserved timing.
 
 ## 1.0 — platform and accessibility
 

@@ -13,6 +13,7 @@ import (
 )
 
 type Position struct {
+	EP       string `json:"ep,omitempty"`
 	FEN      string `json:"fen"`
 	Label    string `json:"after"`
 	Move     string `json:"played,omitempty"`
