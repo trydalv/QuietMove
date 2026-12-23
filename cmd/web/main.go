@@ -113,6 +113,25 @@ func (s *workspace) handler() http.Handler {
 		w.Header().Set("Cache-Control", "no-store")
 		w.Header().Set("X-Content-Type-Options", "nosniff")
 		if r.URL.Path == "/status" {
+			if r.URL.Query().Get("action") == "clear" {
+				if r.Method != "POST" || r.Header.Get("Origin") != "http://"+r.Host || r.Header.Get("Content-Type") != "application/json" {
+					http.Error(w, "Local requests only", 403)
+					return
+				}
+				select {
+				case busy <- struct{}{}:
+					defer func() { <-busy }()
+				default:
+					http.Error(w, "Wait for analysis to finish.", 429)
+					return
+				}
+				if _, err := analysis.TrimCache(s.status.Cache, 0); err != nil {
+					http.Error(w, "Cache cleanup incomplete.", 500)
+					return
+				}
+				w.WriteHeader(204)
+				return
+			}
 			s.control(w, r)
 			return
 		}
@@ -136,7 +155,7 @@ func (s *workspace) handler() http.Handler {
 			w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 			io.WriteString(w, chessgif.SamplePGN)
 			return
-		case "/gif", "/analyze", "/recap", "/variation", "/live", "/profile", "/tournaments", "/round", "/spectate", "/broadcast-analysis":
+		case "/validate", "/gif", "/analyze", "/recap", "/variation", "/live", "/profile", "/tournaments", "/round", "/spectate", "/broadcast-analysis":
 		default:
 			http.NotFound(w, r)
 			return
@@ -168,6 +187,16 @@ func (s *workspace) handler() http.Handler {
 		data, err := io.ReadAll(http.MaxBytesReader(w, r.Body, 128<<10))
 		if err != nil || json.Unmarshal(data, &req) != nil {
 			http.Error(w, "Invalid request or PGN too large", 400)
+			return
+		}
+		if r.URL.Path == "/validate" {
+			ps, err := chessgif.Positions(req.PGN)
+			if err != nil {
+				http.Error(w, "Invalid game in backup", 400)
+				return
+			}
+			w.Header().Set("Content-Type", "application/json")
+			json.NewEncoder(w).Encode(ps)
 			return
 		}
 		if r.URL.Path == "/variation" {

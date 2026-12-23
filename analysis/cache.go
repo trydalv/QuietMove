@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -91,25 +92,34 @@ func (a *Analyzer) cached(ctx context.Context, positions []Position, compare []b
 	if err != nil {
 		return Report{}, false, err
 	}
-	if err = os.MkdirAll(dir, 0700); err != nil {
-		return r, false, err
+	if err = writeReport(dir, path, r); err != nil {
+		log.Printf("Review ready but cache write failed: %v", err)
+	} else if _, err = TrimCache(a.dir, MaxCacheBytes); err != nil {
+		log.Printf("Cache cleanup failed: %v", err)
+	}
+	return r, false, nil
+}
+
+func writeReport(dir, path string, r Report) error {
+	if err := os.MkdirAll(dir, 0700); err != nil {
+		return err
 	}
 	data, err := json.MarshalIndent(r, "", "  ")
 	if err != nil {
-		return r, false, err
+		return err
 	}
 	file, err := os.CreateTemp(dir, "report-*")
 	if err != nil {
-		return r, false, err
+		return err
 	}
 	defer os.Remove(file.Name())
 	_, err = file.Write(data)
 	closeErr := file.Close()
 	if err != nil {
-		return r, false, err
+		return err
 	}
 	if closeErr != nil {
-		return r, false, closeErr
+		return closeErr
 	}
-	return r, false, os.Rename(file.Name(), path)
+	return os.Rename(file.Name(), path)
 }

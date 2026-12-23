@@ -31,8 +31,26 @@ func TestReviewBrowser(t *testing.T) {
 		t.Fatal("missing startup call")
 	}
 	page = append(page[:start:start], reviewChecks...)
-	page = append(page, "</script></html>"...)
+	page = append(page, "</script><img src='/hold'></html>"...)
+	done := make(chan struct{}, 1)
+	app := handler(nil)
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/hold":
+			select {
+			case <-done:
+			case <-r.Context().Done():
+			case <-time.After(12 * time.Second):
+			}
+			return
+		case "/done":
+			done <- struct{}{}
+			return
+		case "/":
+		default:
+			app.ServeHTTP(w, r)
+			return
+		}
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
 		w.Write(page)
 	}))

@@ -192,7 +192,7 @@ function plotEvaluation(chart,values,index){
   if(!Number.isFinite(values[index]))return
   c.beginPath();c.arc(x(index),y(index),5,0,Math.PI*2);c.fill()
 }
-function report(data,hit,sample,stored=false){
+function report(data,hit,sample,stored=false,storedID){
  lastReview=data
  leaveVariation()
  const opening=identifyOpening(data),jump=el('openingMove')
@@ -232,7 +232,7 @@ function report(data,hit,sample,stored=false){
  el('results').hidden=false
  setEditor(false)
  overview(data)
- library.review(data,sample,stored)
+ library.review(data,sample,stored,storedID)
  message(sample?'':hit?'Loaded analysis from the local cache.':'Analysis complete and saved locally.')
  if(!sample)window.scrollTo(0,0)
 }
@@ -465,6 +465,13 @@ async function engineStatus(action=''){
 }
 el('engineInfo').onclick=()=>{el('engineDialog').showModal();engineStatus()}
 el('closeEngine').onclick=()=>el('engineDialog').close()
+el('clearCache').onclick=async()=>{
+ if(!confirm('Clear cached Stockfish reports? Saved games and the engine will stay in place.'))return
+ try{
+  const res=await fetch('/status?action=clear',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'})
+  el('cacheInfo').textContent=res.ok?'Cache cleared. Saved games are unchanged.':await res.text()
+ }catch{el('cacheInfo').textContent='Unable to reach Quiet Move.'}
+}
 for(const action of ['retry','cancel','repair'])el(action+'Setup').onclick=()=>engineStatus(action)
 engineStatus()
 run('sample')

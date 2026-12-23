@@ -27,6 +27,103 @@ const library=(()=>{
  const normalize=pgn=>pgn.trim().replaceAll('\r\n','\n')
  // Older library records have only the original PGN Opening tag. Enrich them
  // in memory so opening search works without rewriting a user's saved games.
+ // Keep annotations, tags (including FEN) and grading. Normalize only
+ // formatting outside comments so an annotated PGN is never discarded.
+ function canonical(pgn){
+  const tags=[],moves=[]
+  for(const token of normalize(pgn).match(/\[\w+\s+"(?:[^"\\]|\\.)*"\s*\]|\{[^}]*\}|;[^\n]*|[^\s{;]+/g)||[]){
+   if(token.startsWith('[')){tags.push(token);continue}
+   const move=token.replace(/^\d+\.+/,'')
+   if(move&&move!=='...')moves.push(move)
+  }
+  return JSON.stringify([tags.sort(),moves])
+ }
+ function identity(id){
+  const [pgn,grading]=JSON.parse(id)
+  return JSON.stringify([canonical(pgn),grading])
+ }
+ async function backup(){
+  const records=[]
+  await transaction('readonly',(games,reviews)=>{
+   const req=games.openCursor()
+   req.onsuccess=()=>{
+    const cursor=req.result
+    if(!cursor)return
+    const meta=cursor.value,read=reviews.get(meta.id)
+    read.onsuccess=()=>{records.push({meta,record:read.result});cursor.continue()}
+   }
+  })
+  return {format:'quiet-move-library',version:1,records}
+ }
+ async function validateBackup(file){
+  if(file?.format!=='quiet-move-library'||file.version!==1||!Array.isArray(file.records))throw Error('Unsupported backup.')
+  const seen=new Set()
+  for(const {meta,record} of file.records){
+   const {data,pgn}=record
+   const [original,grading]=JSON.parse(meta.id)
+   if(typeof pgn!=='string'||canonical(pgn)!==canonical(original)||!Number.isFinite(meta.time)||
+      !['objective','rating'].includes(meta.mode)||data.grading.mode!==meta.mode||
+      JSON.stringify(data.grading)!==JSON.stringify(grading)||!data.game||!data.summary.white||!data.summary.black||
+      !Array.isArray(data.positions)||data.positions.length!==data.summary.advantage.length||
+      seen.has(meta.id))throw Error('Invalid review.')
+   seen.add(meta.id)
+   const positions=await publicGame('/validate',{pgn})
+   if(positions.length!==data.positions.length||positions.some((p,i)=>{
+    const saved=data.positions[i]
+    return saved.fen!==p.fen||saved.played!==p.played||!Number.isFinite(saved.value)||
+     !['mate','cp'].includes(saved.unit)||!Array.isArray(saved.wdl)||saved.wdl.length!==3||
+     (i>0&&typeof saved.review?.label!=='string')
+   }))throw Error('Review does not match PGN.')
+  }
+ }
+ async function merge(file){
+  await validateBackup(file)
+  let added=0
+  await transaction('readwrite',(games,reviews)=>{
+   const keys=games.getAllKeys()
+   keys.onsuccess=()=>{
+    const known=new Set(keys.result.map(identity))
+    for(const {meta,record} of file.records){
+     const key=identity(meta.id)
+     if(known.has(key))continue
+     known.add(key)
+     games.add(meta)
+     reviews.add(record,meta.id)
+     added++
+    }
+   }
+  })
+  historyPromise=null
+  return added
+ }
+ const backupStatus=el('backupStatus')
+ el('backup').onclick=async()=>{
+  try{
+   const file=await backup()
+   const a=document.createElement('a')
+   a.href=URL.createObjectURL(new Blob([JSON.stringify(file)],{type:'application/json'}))
+   a.download='quiet-move-library-'+new Date().toISOString().slice(0,10)+'.json'
+   a.click()
+   setTimeout(()=>URL.revokeObjectURL(a.href),30000)
+   backupStatus.textContent=file.records.length+' reviews exported. Keep the backup private.'
+  }catch{backupStatus.textContent='Could not export this library.'}
+ }
+ el('restoreBackup').onclick=()=>el('backupFile').click()
+ el('backupFile').onchange=async e=>{
+  const file=e.target.files[0]
+  if(!file)return
+  e.target.value=''
+  el('restoreBackup').disabled=true
+  backupStatus.textContent='Checking reviews…'
+  try{
+   const data=JSON.parse(await file.text())
+   const added=await merge(data)
+   backupStatus.textContent=added+' imported · '+(data.records.length-added)+' already saved'
+   items=await metadata()
+   render()
+  }catch{backupStatus.textContent='Import failed. Check the backup version, game data and available browser storage.'}
+  finally{el('restoreBackup').disabled=false}
+ }
  async function metadata(){
   const games=await transaction('readonly',store=>store.getAll())
   const missing=games.filter(g=>!g.indexedOpening&&!knownOpenings.has(g.id))
@@ -46,9 +143,9 @@ const library=(()=>{
   const latest=new Map()
   for(const g of await metadata()){
    const [pgn]=JSON.parse(g.id)
-   if(!latest.has(pgn))latest.set(pgn,g)
+   if(!latest.has(canonical(pgn)))latest.set(canonical(pgn),g)
   }
-  return pgn=>latest.get(normalize(pgn))
+  return pgn=>latest.get(canonical(pgn))
  }
  // A repeated position or multiple grading passes must not inflate game counts.
  async function history(){
@@ -60,8 +157,9 @@ const library=(()=>{
      const cursor=req.result
      if(!cursor)return
      const {pgn,data}=cursor.value
-     if(!seenGames.has(pgn)){
-      seenGames.add(pgn)
+     const gameKey=canonical(pgn)
+     if(!seenGames.has(gameKey)){
+      seenGames.add(gameKey)
       const seenPositions=new Set()
       for(let i=0;i<Math.min(data.positions.length-1,50);i++){
        const key=data.positions[i].fen.split(' ',3).join(' ')
@@ -112,9 +210,9 @@ const library=(()=>{
   save.disabled=value
   save.textContent=value?'✓ Saved':'Save game'
  }
- async function review(data,sample,stored){
+ async function review(data,sample,stored,storedID){
   const pgn=normalize(el('pgn').value)
-  const id=JSON.stringify([pgn,data.grading])
+  const id=storedID||JSON.stringify([pgn,data.grading])
   current=id
   notice.hidden=true
   saved(stored)
@@ -129,9 +227,14 @@ const library=(()=>{
    save.textContent='Saving…'
    try{
     await transaction('readwrite',(games,reviews)=>{
-     const existing=games.get(id)
-     existing.onsuccess=()=>games.put({...meta,time:Date.now(),favorite:existing.result?.favorite||false})
-     reviews.put(record,id)
+     const all=games.getAllKeys()
+     all.onsuccess=()=>{
+      const key=identity(id)
+      const target=all.result.includes(id)?id:all.result.find(other=>identity(other)===key)||id
+      const existing=games.get(target)
+      existing.onsuccess=()=>games.put({...meta,id:target,time:Date.now(),favorite:existing.result?.favorite||false})
+      reviews.put(record,target)
+     }
     })
     historyPromise=null
     markSaved(pgn)
@@ -167,7 +270,7 @@ const library=(()=>{
   el('ratings').hidden=item.mode!=='rating'
   el('whiteElo').value=record.white
   el('blackElo').value=record.black
-  report(record.data,true,false,true)
+  report(record.data,true,false,true,item.id)
   if(ply){
    el('cursor').value=ply
    el('cursor').dispatchEvent(new Event('input'))
@@ -204,7 +307,7 @@ const library=(()=>{
     await transaction('readwrite',(games,reviews)=>{games.delete(g.id);reviews.delete(g.id)})
     historyPromise=null
     knownOpenings.delete(g.id)
-    if(current===g.id){saved(false);cleanPGN=''}
+    if(current&&identity(current)===identity(g.id)){saved(false);cleanPGN=''}
     items=items.filter(item=>item.id!==g.id)
     render()
    })
@@ -253,8 +356,9 @@ const library=(()=>{
      const item=byID.get(cursor.key)
      if(item){
       const record=cursor.value
-      if(!latest.has(record.pgn)||latest.get(record.pgn).time<item.time)
-       latest.set(record.pgn,{time:item.time,rows:playerRows(item,record.data)})
+      const key=canonical(record.pgn)
+      if(!latest.has(key)||latest.get(key).time<item.time)
+       latest.set(key,{time:item.time,rows:playerRows(item,record.data)})
      }
      cursor.continue()
     }
@@ -262,7 +366,7 @@ const library=(()=>{
    showStats([...latest.values()].sort((a,b)=>b.time-a.time).flatMap(g=>g.rows),restore)
   }catch{el('statsInfo').textContent='Could not read saved reviews.'}
  }
- return {review,history,reviewed,restore}
+ return {review,history,reviewed,restore,backup,merge}
 })()
 
 // Use objective grades throughout so rating overrides cannot change the totals.

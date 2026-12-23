@@ -20,12 +20,15 @@ try{if(localStorage.getItem('studioDark')==='false')document.documentElement.cla
 <div class="row"><h2 id="engineTitle">Workspace details</h2><button id="closeEngine">Close</button></div>
 <p id="engineMessage" role="status"></p>
 <p id="engineDetails"></p>
+<div class="row"><button id="clearCache">Clear analysis cache</button><small id="cacheInfo" role="status">256 MiB limit · Saved games stay in your library.</small></div>
 <div class="row"><button id="cancelSetup">Cancel setup</button><button id="retrySetup">Retry</button><button id="repairSetup">Download a fresh copy</button></div>
 </dialog>
 <dialog id="library" aria-labelledby="libraryTitle">
 <div class="row"><h2 id="libraryTitle">Game library</h2><button id="closeLibrary">Close</button></div>
 <div id="libraryTabs"><button id="gamesTab" aria-pressed="true">Games</button><button id="statsTab" aria-pressed="false">Player stats</button></div>
 <section id="savedGames">
+<div class="row"><button id="backup">Export backup</button><button id="restoreBackup">Import backup</button><input hidden type="file" id="backupFile" accept=".json,application/json"></div>
+<small id="backupStatus" role="status"></small>
 <p>Completed reviews are saved in this browser. Select a game to reopen it.</p>
 <div class="row"><input id="findGame" type="search" aria-label="Search games" placeholder="Player, event, date or opening" autofocus><button id="favorites" aria-pressed="false">★ Favorites</button></div>
 <p id="libraryCount" role="status"></p>

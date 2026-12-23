@@ -37,9 +37,11 @@ Browser fixtures verify that a frozen tournament position survives an incoming m
 
 ## Beta 7 — library and cache
 
-- [ ] QM-017, 020 Bound disk cache size and expose cleanup separately from library deletion. Return usable reports after cache write failures.
-- [ ] QM-022 Deduplicate reformatted games without merging different initial positions or grading settings. Test migration with existing IndexedDB records.
-- [ ] Export and restore versioned library backups across ports and devices. Validate before replacing data.
+- [x] QM-017, 020 Bound disk cache size and expose cleanup separately from library deletion. Return usable reports after cache write failures.
+- [x] QM-022 Deduplicate reformatted games without merging different initial positions or grading settings. Test migration with existing IndexedDB records.
+- [x] Export and restore versioned library backups across ports and devices. Validate before replacing data.
+
+Library backups use versioned JSON and merge without overwriting existing reviews. The browser test covers duplicate imports, equivalent PGNs, distinct grading modes and a malformed board. Existing IndexedDB keys remain readable. The disk cache removes oldest report files first and ignores unrelated files.
 
 ## Beta 8 — training
 

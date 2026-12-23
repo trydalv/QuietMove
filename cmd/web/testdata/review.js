@@ -1,3 +1,4 @@
+const realFetch=window.fetch.bind(window)
 async function reviewChecks(){
  function check(ok,reason){if(!ok)throw Error(reason)}
  const noop=()=>{}
@@ -81,9 +82,29 @@ async function reviewChecks(){
   check(el('prompt').textContent===(reveal?'0':'1')+' of 1 solved','incorrect practice credit')
   el('advance').click()
  }
+ window.fetch=realFetch
+ const pgn='1. e4 e5 *',grading={mode:'objective'}
+ const ps=await publicGame('/validate',{pgn})
+ const data={grading,game:{},summary:{white:{},black:{},advantage:[0,0,0]},
+  positions:ps.map((p,i)=>({...p,unit:'cp',value:0,wdl:[0,1000,0],review:i?{label:'Good'}:null}))}
+ const file={format:'quiet-move-library',version:1,records:[{meta:{id:JSON.stringify([pgn,grading]),mode:'objective',time:1},record:{pgn,data}}]}
+ check(await library.merge(file)===1,'failed to restore')
+ const backup=await library.backup()
+ check(backup.records.length===1&&backup.records[0].record.pgn===pgn,'backup mismatch')
+ check(await library.merge(backup)===0,'duplicate imported')
+ check((await library.reviewed())('1.e4   1...e5 *'),'missing reformatted PGN')
+ const item=file.records[0]
+ grading.mode=item.meta.mode='rating'
+ item.meta.id=JSON.stringify([pgn,grading])
+ check(await library.merge(file)===1,'grading merged')
+ data.positions[1].fen='broken'
+ let rejected=false
+ try{await library.merge(file)}catch{rejected=true}
+ check(rejected&&(await library.backup()).records.length===2,'invalid import modified data')
 }
 function finishChecks(result){
  document.body=document.createElement('body')
  document.body.textContent=result
+ realFetch('/done')
 }
 reviewChecks().then(()=>finishChecks('PASS'),err=>finishChecks(err.stack))
