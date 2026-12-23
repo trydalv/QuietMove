@@ -19,10 +19,12 @@ The new cache key causes a one-time reanalysis on demand. Existing library snaps
 
 ## Beta 5 — startup and responsiveness
 
-- [ ] QM-006, 016, 025 Serve the editor and plain GIF export during engine setup. Show install progress, cancel, repair, version, paths and UCI capability checks in diagnostics. Test offline launch.
-- [ ] QM-007, 008 Identify running versions through a status endpoint. Preserve the library origin on restart and explain port conflicts before switching.
-- [ ] QM-009, 010 Prioritize interactive requests over live backfill. Separate rendering capacity. Benchmark a cancellable reusable engine with crash recovery against cold starts.
-- [ ] QM-011 Preflight GIF memory before analysis, support progress and cancellation, and measure peak memory on 100-frame exports at each size.
+- [x] QM-006, 016, 025 Serve the editor and plain GIF export during engine setup. Show install progress, cancel, repair, version, paths and UCI capability checks in diagnostics. Test offline launch.
+- [x] QM-007, 008 Identify running versions through a status endpoint. Preserve the library origin on restart and explain port conflicts before switching.
+- [x] QM-009, 010 Prioritize interactive requests over live backfill. Separate rendering capacity. Benchmark a cancellable reusable engine with crash recovery against cold starts.
+- [x] QM-011 Preflight GIF memory before analysis, support progress and cancellation, and measure peak memory on 100-frame exports at each size.
+
+Windows x64 local measurements with Stockfish 18 and a 400 ms search were 738 ms cold and 405 ms warm. The variation worker expires after 20 seconds idle. Live backfill uses one separate thread. Run `go test . -run '^$' -bench BenchmarkExportHeap -benchtime=1x` to sample extra Go heap during 100-frame exports. Local results for 400, 640, 800 and 1024 px were 27, 57, 85 and 133 MiB. GIF encoding streams to the browser, though frames still occupy memory until encoding completes.
 
 ## Beta 6 — broadcast reliability
 

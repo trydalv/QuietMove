@@ -58,7 +58,9 @@ func (a *Analyzer) Live(ctx context.Context, ps []Position, ms int, cache *LiveC
 		if !hit {
 			var err error
 			if engine.close == nil {
-				engine, err = startEngine(ctx, a.path, a.cfg, 1)
+				cfg := a.cfg
+				cfg.Threads = 1
+				engine, err = startEngine(ctx, a.path, cfg, 1)
 				if err != nil {
 					return err
 				}

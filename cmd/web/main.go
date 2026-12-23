@@ -97,15 +97,28 @@ func studioPage() ([]byte, error) {
 }
 
 func handler(engine *analysis.Analyzer) http.Handler {
+	return (&workspace{engine: engine}).handler()
+}
+
+func (s *workspace) handler() http.Handler {
 	html, err := studioPage()
 	if err != nil {
 		panic(err)
 	}
 	busy := make(chan struct{}, 1)
+	background := make(chan struct{}, 1)
+	rendering := make(chan struct{}, 1)
 	source := newSource()
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "no-store")
 		w.Header().Set("X-Content-Type-Options", "nosniff")
+		if r.URL.Path == "/status" {
+			s.control(w, r)
+			return
+		}
+		s.mu.Lock()
+		engine := s.engine
+		s.mu.Unlock()
 		switch r.URL.Path {
 		case "/quiet-move.svg":
 			w.Header().Set("Content-Type", "image/svg+xml")
@@ -134,7 +147,7 @@ func handler(engine *analysis.Analyzer) http.Handler {
 		}
 		switch r.URL.Path {
 		case "/broadcast-analysis":
-			source.analyzeBroadcast(w, r, engine, busy)
+			source.analyzeBroadcast(w, r, engine, background)
 			return
 		case "/live", "/profile", "/tournaments", "/round", "/spectate":
 			source.serve(w, r)
@@ -161,33 +174,41 @@ func handler(engine *analysis.Analyzer) http.Handler {
 			serveVariation(w, r, engine, busy, req.PGN, req.Ply, req.Moves, req.LegalOnly)
 			return
 		}
-		select {
-		case busy <- struct{}{}:
-			defer func() { <-busy }()
-		case <-r.Context().Done():
-			return
-		case <-time.After(1500 * time.Millisecond):
-			// Allow an in-flight position search to finish before an export.
-			http.Error(w, "Another game is running. Try again shortly.", 429)
-			return
+		if r.URL.Path == "/gif" {
+			select {
+			case rendering <- struct{}{}:
+				defer func() { <-rendering }()
+			case <-r.Context().Done():
+				return
+			default:
+				http.Error(w, "Another GIF is rendering.", 429)
+				return
+			}
+		}
+		if r.URL.Path != "/gif" || req.Annotations.Enabled() || req.Timing.NeedsAnalysis() {
+			select {
+			case busy <- struct{}{}:
+				defer func() { <-busy }()
+			case <-r.Context().Done():
+				return
+			case <-time.After(1500 * time.Millisecond):
+				// Allow an in-flight position search to finish before an export.
+				http.Error(w, "Another game is running. Try again shortly.", 429)
+				return
+			}
 		}
 		opts := chessgif.DefaultOptions()
 		opts.BoardSize, opts.FrameDuration, opts.Timing = req.Size, req.Delay, req.Timing
 		if r.URL.Path == "/gif" {
-			if err := opts.Validate(); err != nil {
+			if err := chessgif.CheckFrameBudget(req.PGN, opts, req.Annotations); err != nil {
 				http.Error(w, err.Error(), 400)
 				return
 			}
 		}
 		render := func(report analysis.Report) {
-			anim, err := chessgif.RenderReviewed(strings.NewReader(req.PGN), opts, req.Annotations, report)
+			anim, err := chessgif.RenderContext(r.Context(), strings.NewReader(req.PGN), opts, req.Annotations, report)
 			if err != nil {
 				http.Error(w, err.Error(), 400)
-				return
-			}
-			var buf bytes.Buffer
-			if err := gif.EncodeAll(&buf, anim); err != nil {
-				http.Error(w, err.Error(), 500)
 				return
 			}
 			total := 0
@@ -196,7 +217,9 @@ func handler(engine *analysis.Analyzer) http.Handler {
 			}
 			w.Header().Set("X-Duration-Ms", fmt.Sprint(total*10))
 			w.Header().Set("Content-Type", "image/gif")
-			w.Write(buf.Bytes())
+			if err := gif.EncodeAll(w, anim); err != nil {
+				panic(http.ErrAbortHandler)
+			}
 		}
 		if r.URL.Path == "/gif" && !req.Annotations.Enabled() && !opts.Timing.NeedsAnalysis() {
 			render(analysis.Report{})

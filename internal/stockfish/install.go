@@ -4,6 +4,7 @@ package stockfish
 import (
 	"archive/tar"
 	"archive/zip"
+	"context"
 	"crypto/sha256"
 	"fmt"
 	"io"
@@ -25,12 +26,16 @@ var builds = map[string]release{
 }
 
 func Install(dest string) error {
+	return Setup(context.Background(), dest, false)
+}
+
+func Setup(ctx context.Context, dest string, repair bool) error {
 	b, ok := builds[runtime.GOOS+"/"+runtime.GOARCH]
 	if !ok {
 		return fmt.Errorf("no official build for %s/%s. Install Stockfish and use -engine /path/to/stockfish", runtime.GOOS, runtime.GOARCH)
 	}
 	asset, hash := b.asset, b.hash
-	if info, err := os.Stat(dest); err == nil && info.Size() > 0 {
+	if info, err := os.Stat(dest); !repair && err == nil && info.Size() > 0 {
 		fmt.Println("Already installed:", dest)
 		return nil
 	}
@@ -45,7 +50,11 @@ func Install(dest string) error {
 	defer file.Close()
 	fmt.Println("Downloading", asset)
 	client := http.Client{Timeout: 5 * time.Minute}
-	resp, err := client.Get("https://github.com/official-stockfish/Stockfish/releases/download/sf_18/" + asset)
+	req, err := http.NewRequestWithContext(ctx, "GET", "https://github.com/official-stockfish/Stockfish/releases/download/sf_18/"+asset, nil)
+	if err != nil {
+		return err
+	}
+	resp, err := client.Do(req)
 	if err != nil {
 		return err
 	}

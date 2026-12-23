@@ -22,6 +22,7 @@ func DefaultEnginePath() string {
 func Balanced() Settings { return Settings{Threads: 2, HashMB: 64, Millis: 200} }
 
 type Analyzer struct {
+	worker            *variationWorker
 	path, dir, digest string
 	cfg               Settings
 	cacheOnly         bool
@@ -57,7 +58,7 @@ func New(path, dir string, cfg Settings) (*Analyzer, error) {
 	if _, err = io.Copy(h, file); err != nil {
 		return nil, err
 	}
-	return &Analyzer{path: path, dir: dir, digest: fmt.Sprintf("%x", h.Sum(nil)), cfg: cfg}, nil
+	return &Analyzer{worker: &variationWorker{}, path: path, dir: dir, digest: fmt.Sprintf("%x", h.Sum(nil)), cfg: cfg}, nil
 }
 
 // The cache key deliberately excludes visual options and PGN annotations.

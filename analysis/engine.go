@@ -197,14 +197,17 @@ func searchPosition(u uciSession, millis int, history string, pos Position, comp
 }
 
 type uciSession struct {
-	name     string
-	exchange func(command, end string, read func([]string)) error
-	close    func()
+	interrupt context.CancelFunc
+	options   map[string]bool
+	name      string
+	exchange  func(command, end string, read func([]string)) error
+	close     func()
 }
 
 func startEngine(ctx context.Context, path string, cfg Settings, multiPV int) (uciSession, error) {
 	ctx, cancel := context.WithCancel(ctx)
 	var u uciSession
+	u.interrupt = cancel
 	cmd := exec.CommandContext(ctx, path)
 	in, err := cmd.StdinPipe()
 	if err != nil {
@@ -244,7 +247,11 @@ func startEngine(ctx context.Context, path string, cfg Settings, multiPV int) (u
 		}
 		return io.ErrUnexpectedEOF
 	}
+	u.options = make(map[string]bool)
 	err = u.exchange("uci", "uciok", func(f []string) {
+		if len(f) > 2 && f[0] == "option" && f[1] == "name" {
+			u.options[f[2]] = true
+		}
 		if len(f) > 2 && f[0] == "id" && f[1] == "name" {
 			u.name = strings.Join(f[2:], " ")
 		}
@@ -262,4 +269,21 @@ func startEngine(ctx context.Context, path string, cfg Settings, multiPV int) (u
 		return u, err
 	}
 	return u, nil
+}
+
+func (a *Analyzer) Probe(ctx context.Context) (string, error) {
+	u, err := startEngine(ctx, a.path, a.cfg, 1)
+	if err != nil {
+		return "", err
+	}
+	defer u.close()
+	for _, name := range []string{"UCI_ShowWDL", "MultiPV", "Threads", "Hash"} {
+		if !u.options[name] {
+			return "", fmt.Errorf("engine lacks %s", name)
+		}
+	}
+	if u.name == "" {
+		return "", fmt.Errorf("missing UCI engine name")
+	}
+	return u.name, nil
 }

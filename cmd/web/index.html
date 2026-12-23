@@ -7,6 +7,7 @@ try{if(localStorage.getItem('studioDark')==='false')document.documentElement.cla
 </script>
 <style>/* studio style */</style>
 <header><button type="button" id="home" aria-label="Quiet Move — Back to review" title="Back to review"><img src="/quiet-move.svg" alt="" width="40" height="40">Quiet Move</button><small>Local workspace</small>
+<button id="engineInfo" aria-haspopup="dialog">Engine</button>
 <button id="watch" aria-haspopup="dialog">Live board</button>
 <button id="profiles" aria-haspopup="dialog">Import</button>
 <button id="openLibrary" aria-haspopup="dialog">Library</button>
@@ -14,6 +15,13 @@ try{if(localStorage.getItem('studioDark')==='false')document.documentElement.cla
 <button id="theme" title="Switch to light mode" aria-label="Dark mode" aria-pressed="true">
 <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 13a9 9 0 1 1-10-10 7 7 0 0 0 10 10Z"/></svg>
 </button></header>
+<aside hidden id="setupNotice" role="status"></aside>
+<dialog id="engineDialog" aria-labelledby="engineTitle">
+<div class="row"><h2 id="engineTitle">Workspace details</h2><button id="closeEngine">Close</button></div>
+<p id="engineMessage" role="status"></p>
+<p id="engineDetails"></p>
+<div class="row"><button id="cancelSetup">Cancel setup</button><button id="retrySetup">Retry</button><button id="repairSetup">Download a fresh copy</button></div>
+</dialog>
 <dialog id="library" aria-labelledby="libraryTitle">
 <div class="row"><h2 id="libraryTitle">Game library</h2><button id="closeLibrary">Close</button></div>
 <div id="libraryTabs"><button id="gamesTab" aria-pressed="true">Games</button><button id="statsTab" aria-pressed="false">Player stats</button></div>
@@ -257,7 +265,7 @@ try{if(localStorage.getItem('studioDark')==='false')document.documentElement.cla
 </div>
 <p>Annotations use local Stockfish analysis. Arrows show a better move after a mistake, blunder or missed win.</p>
 </fieldset>
-<div class="actions row"><button id="render">Create GIF</button></div>
+<div class="actions row"><button id="render">Create GIF</button><button hidden id="cancelGIF">Cancel export</button></div>
 <div id="gifStatus" role="status"></div>
 </section>
 <section><div class="row"><h2>GIF preview</h2><a hidden id="save" download="quiet-move-game.gif">Download GIF ↓</a></div>

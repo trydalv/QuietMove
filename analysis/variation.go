@@ -24,11 +24,6 @@ func (a *Analyzer) Continuations(ctx context.Context, g *chess.Game) ([]Continua
 		return nil, nil
 	}
 	n := min(3, len(g.ValidMoves()))
-	u, err := startEngine(ctx, a.path, a.cfg, n)
-	if err != nil {
-		return nil, err
-	}
-	defer u.close()
 	var command strings.Builder
 	command.WriteString("position fen " + g.Positions()[0].String())
 	for i, m := range g.Moves() {
@@ -40,7 +35,7 @@ func (a *Analyzer) Continuations(ctx context.Context, g *chess.Game) ([]Continua
 	fmt.Fprintf(&command, "\ngo movetime %d", a.cfg.Millis*2)
 	pos := g.Position()
 	var latest, iteration []Continuation
-	err = u.exchange(command.String(), "bestmove", func(f []string) {
+	err := a.variationSearch(ctx, command.String(), func(f []string) {
 		if len(f) < 2 || f[0] != "info" {
 			return
 		}

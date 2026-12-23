@@ -3,7 +3,7 @@ package main
 import (
 	"bytes"
 	"chessgif/analysis"
-	"chessgif/internal/stockfish"
+	"encoding/json"
 	"flag"
 	"fmt"
 	"io"
@@ -14,6 +14,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"strconv"
 	"time"
 )
 
@@ -52,11 +53,25 @@ func launch(standalone bool, data, path string, port int, open, install bool) er
 			auto = false
 		}
 	})
+	portFile := filepath.Join(data, "library-port")
+	remembered := false
+	if auto {
+		if raw, e := os.ReadFile(portFile); e == nil {
+			if saved, e := strconv.Atoi(string(raw)); e == nil && saved >= 8080 && saved <= 8089 {
+				port = saved
+				remembered = true
+			}
+		}
+	}
 	ln, existing, err := listenLocal(port, auto)
 	if err != nil {
 		return fmt.Errorf("cannot start Quiet Move on port %d. Close the other instance or try another -port. %w", port, err)
 	}
 	if existing != "" {
+		running := runningVersion(existing)
+		if running != version {
+			return fmt.Errorf("Quiet Move %s is already running at %s. Open that address to continue, or stop it with Ctrl+C before launching %s", running, existing, version)
+		}
 		log.Println("Opening Quiet Move already running at", existing)
 		return openURL(existing)
 	}
@@ -72,19 +87,30 @@ func launch(standalone bool, data, path string, port int, open, install bool) er
 				enginePath = "/usr/games/stockfish"
 			}
 		}
-		if install {
-			if info, err := os.Stat(enginePath); err != nil || info.Size() == 0 {
-				if err := stockfish.Install(enginePath); err != nil {
-					log.Printf("Engine setup failed: %v", err)
-				}
+	}
+	cfg := engineStatus{App: "Quiet Move", Version: version, Engine: enginePath, Cache: filepath.Join(data, "cache"), Managed: install && path == "" && !(runtime.GOOS == "linux" && runtime.GOARCH == "arm64"), Settings: analysis.Balanced()}
+	if auto {
+		actual := ln.Addr().(*net.TCPAddr).Port
+		if actual != port {
+			cfg.Notice = fmt.Sprintf("Port %d is occupied. This temporary library on port %d is separate. Free port %d and restart to return to your usual library.", port, actual, port)
+			log.Println(cfg.Notice)
+		}
+		if !remembered {
+			if actual != port {
+				cfg.Notice = fmt.Sprintf("Port %d was occupied. Quiet Move will remember port %d. Games saved on port %d remain there.", port, actual, port)
+			}
+			var e error
+			if e = os.MkdirAll(data, 0700); e == nil {
+				e = os.WriteFile(portFile, []byte(strconv.Itoa(actual)), 0600)
+			}
+			if e != nil {
+				log.Println("Could not remember library port:", e)
 			}
 		}
 	}
-	engine, err := analysis.New(enginePath, filepath.Join(data, "cache"), analysis.Balanced())
-	if err != nil {
-		log.Printf("Analysis unavailable: %v. GIF export still works.", err)
-	}
-	server := http.Server{Handler: handler(engine), ReadTimeout: 10 * time.Second, ReadHeaderTimeout: 5 * time.Second, IdleTimeout: 60 * time.Second}
+	workspace := &workspace{status: cfg}
+	workspace.start(false)
+	server := http.Server{Handler: workspace.handler(), ReadTimeout: 10 * time.Second, ReadHeaderTimeout: 5 * time.Second, IdleTimeout: 60 * time.Second}
 	url := "http://" + ln.Addr().String()
 	log.Println("Quiet Move is running at", url, "(Ctrl+C to quit)")
 	if open {
@@ -101,7 +127,11 @@ func launch(standalone bool, data, path string, port int, open, install bool) er
 func listenLocal(port int, auto bool) (net.Listener, string, error) {
 	var err error
 	for i := 0; i < 10; i++ {
-		addr := fmt.Sprintf("127.0.0.1:%d", port+i)
+		candidate := port + i
+		if port >= 8080 && port <= 8089 && candidate > 8089 {
+			candidate -= 10
+		}
+		addr := fmt.Sprintf("127.0.0.1:%d", candidate)
 		var ln net.Listener
 		ln, err = net.Listen("tcp4", addr)
 		if err == nil {
@@ -132,6 +162,18 @@ func isQuietMove(url string) bool {
 	b, err := io.ReadAll(io.LimitReader(resp.Body, 1024))
 	return err == nil && bytes.Contains(b, []byte("<title>Quiet Move · Game analysis</title>")) &&
 		bytes.Contains(b, []byte(`href="/quiet-move.svg"`))
+}
+
+func runningVersion(url string) string {
+	c := http.Client{Timeout: time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+	if r, e := c.Get(url + "/status"); e == nil {
+		defer r.Body.Close()
+		var info engineStatus
+		if json.NewDecoder(io.LimitReader(r.Body, 4096)).Decode(&info) == nil && info.App == "Quiet Move" && info.Version != "" {
+			return info.Version
+		}
+	}
+	return "(older or development build)"
 }
 
 func openURL(url string) error {

@@ -3,6 +3,7 @@ package chessgif
 
 import (
 	"chessgif/analysis"
+	"context"
 	"fmt"
 	"image"
 	"image/color"
@@ -68,10 +69,26 @@ func ConvertReviewed(dst io.Writer, src io.Reader, o Options, a Annotations, rep
 
 // RenderReviewed builds the animation, including the encoded frame delays.
 func RenderReviewed(src io.Reader, o Options, a Annotations, report analysis.Report) (*gif.GIF, error) {
+	return RenderContext(context.Background(), src, o, a, report)
+}
+
+// CheckFrameBudget rejects oversized exports before starting Stockfish.
+func CheckFrameBudget(pgn string, o Options, a Annotations) error {
+	if err := o.Validate(); err != nil {
+		return err
+	}
+	r, err := parse(pgn)
+	if err != nil {
+		return err
+	}
+	_, _, err = r.dimensions(o, a)
+	return err
+}
+
+func RenderContext(ctx context.Context, src io.Reader, o Options, a Annotations, report analysis.Report) (*gif.GIF, error) {
 	if err := o.Validate(); err != nil {
 		return nil, err
 	}
-	n := o.BoardSize
 	data, err := io.ReadAll(src)
 	if err != nil {
 		return nil, err
@@ -80,6 +97,16 @@ func RenderReviewed(src io.Reader, o Options, a Annotations, report analysis.Rep
 	if err != nil {
 		return nil, err
 	}
+	width, height, err := r.dimensions(o, a)
+	if err != nil {
+		return nil, err
+	}
+	cell, offset := o.BoardSize/8, width-o.BoardSize
+	return r.renderFrames(ctx, o, a, report, width, height, cell, offset)
+}
+
+func (r *replay) dimensions(o Options, a Annotations) (int, int, error) {
+	n := o.BoardSize
 	cell := n / 8
 	offset := 0
 	if a.Bar {
@@ -92,8 +119,12 @@ func RenderReviewed(src io.Reader, o Options, a Annotations, report analysis.Rep
 	}
 	frames := len(r.positions)
 	if frames > (512<<20)/(width*height) {
-		return nil, fmt.Errorf("game exceeds 512 MiB frame budget, reduce boardSize")
+		return 0, 0, fmt.Errorf("game exceeds 512 MiB frame budget, reduce boardSize")
 	}
+	return width, height, nil
+}
+
+func (r *replay) renderFrames(ctx context.Context, o Options, a Annotations, report analysis.Report, width, height, cell, offset int) (*gif.GIF, error) {
 	if a.Enabled() || o.Timing.NeedsAnalysis() {
 		if err := a.validate(r, report); err != nil {
 			return nil, err
@@ -134,6 +165,9 @@ func RenderReviewed(src io.Reader, o Options, a Annotations, report analysis.Rep
 	cache := map[tile]*image.Paletted{}
 	last := make(map[chess.Color]moveCaption, 2)
 	for i, pos := range r.positions {
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
 		frame := image.NewPaletted(image.Rect(0, 0, width, height), p)
 		for row := 0; row < 8; row++ {
 			for col := 0; col < 8; col++ {

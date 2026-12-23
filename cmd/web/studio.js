@@ -377,6 +377,7 @@ async function run(action){
   }
  }
  const controls=document.querySelectorAll('#openLibrary,#watch,#profiles,#edit,#input button:not(#cancel),textarea,select,input,#export button,#downloadRecap')
+ const controller=new AbortController()
  controls.forEach(c=>c.disabled=true)
  try{
  if(action==='sample'){
@@ -405,23 +406,35 @@ async function run(action){
  const payload={pgn:el('pgn').value,grading}
  if(action==='gif'){
   gifMessage(progress)
+  const cancel=el('cancelGIF')
+  cancel.disabled=cancel.hidden=false
+  cancel.onclick=()=>controller.abort()
   el('hint').textContent=progress
   Object.assign(payload,{size:+el('size').value,delay:Math.round(+el('delay').value*1000),annotations,timing:durations})
  }else if(sample)payload.cacheOnly=true
  else return await analyzeGame(payload)
- const res=await fetch('/'+action,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)})
+ const res=await fetch('/'+action,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload),signal:controller.signal})
  if(sample&&res.status===204)return
  if(!res.ok)throw Error(await res.text())
  if(action==='gif'){
- link('save',await res.blob());el('preview').src=el('save').href;el('preview').hidden=false
+ const reader=res.body.getReader(),chunks=[]
+ let bytes=0
+ while(true){
+  const {done,value}=await reader.read()
+  if(done)break
+  chunks.push(value)
+  bytes+=value.length
+  gifMessage('Encoding GIF · '+(bytes/1048576).toFixed(1)+' MiB')
+ }
+ link('save',new Blob(chunks,{type:'image/gif'}));el('preview').src=el('save').href;el('preview').hidden=false
  const seconds=Number(res.headers.get('X-Duration-Ms'))/1000
  gifMessage('GIF ready · '+seconds+' s per loop · '+el('size').value+' px board'+(analyzed?(res.headers.get('X-Cache')==='hit'?' · Cached analysis':' · New analysis saved'):''))
  }else report(await res.json(),res.headers.get('X-Cache')==='hit',sample)
  }catch(e){
   if(action==='recap')el('recapStatus').textContent=e.message
-  else if(action==='gif')gifMessage(e.message,true)
+  else if(action==='gif')gifMessage(controller.signal.aborted?'Export cancelled.':e.message,!controller.signal.aborted)
   else message(e.message,true)
- }finally{hint();controls.forEach(c=>c.disabled=false)}
+ }finally{el('cancelGIF').hidden=true;el('cancelGIF').onclick=null;hint();controls.forEach(c=>c.disabled=false)}
 }
 el('pgn').oninput=reset
 el('sample').onclick=()=>run('sample')
@@ -429,4 +442,29 @@ el('render').onclick=()=>run('gif')
 el('analyze').onclick=()=>run('analyze')
 el('downloadRecap').onclick=()=>run('recap')
 /* public games */
+let setupTimer
+async function engineStatus(action=''){
+ clearTimeout(setupTimer)
+ try{
+  const res=await fetch('/status?action='+action,{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'})
+  if(!res.ok)throw Error()
+  const s=await res.json(),busy=s.State==='working',ready=s.State==='ready'
+  el('engineInfo').textContent=ready?'Engine':busy?'Setting up…':'Engine offline'
+  el('engineMessage').textContent=s.Message
+  el('engineDetails').textContent=['Quiet Move '+(s.Version||'development'),location.origin,
+   s.Settings.threads+' threads · '+s.Settings.hashMB+' MiB · '+s.Settings.milliseconds+' ms per position',
+   'Engine · '+s.Engine,'Cache · '+s.Cache].join('\n')
+  el('cancelSetup').hidden=!busy
+  el('retrySetup').hidden=ready||busy
+  el('repairSetup').hidden=!s.Managed||ready||busy
+  const notice=el('setupNotice')
+  notice.textContent=[s.Notice,busy?s.Message:ready?'':'Stockfish is offline. Open Engine offline for details.',ready?'':'You can still edit PGNs and create GIFs with annotations off and fixed timing.'].filter(Boolean).join(' ')
+  notice.hidden=!notice.textContent
+  if(busy)setupTimer=setTimeout(()=>engineStatus(),750)
+ }catch{el('engineMessage').textContent='Could not reach the local server.'}
+}
+el('engineInfo').onclick=()=>{el('engineDialog').showModal();engineStatus()}
+el('closeEngine').onclick=()=>el('engineDialog').close()
+for(const action of ['retry','cancel','repair'])el(action+'Setup').onclick=()=>engineStatus(action)
+engineStatus()
 run('sample')
