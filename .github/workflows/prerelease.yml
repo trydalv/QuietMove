@@ -1,0 +1,62 @@
+name: Quiet Move prerelease
+on:
+  push:
+    branches: [main]
+    paths: [scripts/prerelease-version.txt]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version: stable
+      - run: go test ./... && go vet ./...
+      - name: Build and verify all downloads
+        run: |
+          version=$(cat scripts/prerelease-version.txt)
+          [[ "$version" =~ ^v[0-9]+\.[0-9]+\.[0-9]+-beta\.[0-9]+$ ]]
+          go run scripts/release.go "$version"
+          cd "dist/$version"
+          sha256sum -c SHA256SUMS.txt
+          mkdir ../../downloads
+          cp *.zip *.tar.gz SHA256SUMS.txt ../../downloads/
+          tar -xzf QuietMove-*-linux-amd64.tar.gz
+          ./QuietMove -open=false -setup=false -port 18080 &
+          pid=$!
+          trap 'kill "$pid"' EXIT
+          curl --retry 5 --retry-connrefused -fsS http://127.0.0.1:18080/sample | grep -q 'Opera Game'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: downloads
+          path: downloads/
+          retention-days: 1
+  publish:
+    if: github.ref == 'refs/heads/main'
+    needs: build
+    permissions:
+      contents: write
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: downloads
+          path: downloads
+      - name: Publish beta with verified archives
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(cat scripts/prerelease-version.txt)
+          cd downloads
+          sha256sum -c SHA256SUMS.txt
+          gh release create "$version" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --prerelease --title "Quiet Move $version" --notes-file ../scripts/START-HERE.txt \
+            *.zip *.tar.gz SHA256SUMS.txt

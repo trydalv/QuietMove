@@ -8,14 +8,12 @@ import (
 	_ "embed"
 	"encoding/base64"
 	"encoding/json"
-	"flag"
 	"fmt"
 	"image/gif"
 	"image/png"
 	"io"
 	"log"
 	"net/http"
-	"os"
 	"strings"
 	"time"
 )
@@ -98,21 +96,6 @@ func studioPage() ([]byte, error) {
 	return bytes.Replace(html, []byte("/* studio script */"), js, 1), nil
 }
 
-func main() {
-	path := analysis.DefaultEnginePath()
-	flag.StringVar(&path, "engine", path, "path to Stockfish")
-	port := flag.Int("port", 8080, "localhost port")
-	flag.Parse()
-	engine, err := analysis.New(path, "cache", analysis.Balanced())
-	if err != nil {
-		log.Printf("Analysis unavailable: %v. Run go run ./cmd/setup and restart.", err)
-	}
-	addr := fmt.Sprintf("127.0.0.1:%d", *port)
-	server := http.Server{Addr: addr, Handler: handler(engine), ReadTimeout: 10 * time.Second, ReadHeaderTimeout: 5 * time.Second, IdleTimeout: 60 * time.Second}
-	log.Println("Quiet Move is running at http://" + addr)
-	log.Fatal(server.ListenAndServe())
-}
-
 func handler(engine *analysis.Analyzer) http.Handler {
 	html, err := studioPage()
 	if err != nil {
@@ -137,13 +120,8 @@ func handler(engine *analysis.Analyzer) http.Handler {
 			w.Write(html)
 			return
 		case "/sample":
-			data, err := os.ReadFile("sample.pgn")
-			if err != nil {
-				http.NotFound(w, r)
-				return
-			}
 			w.Header().Set("Content-Type", "text/plain; charset=utf-8")
-			w.Write(data)
+			io.WriteString(w, chessgif.SamplePGN)
 			return
 		case "/gif", "/analyze", "/recap", "/variation", "/live", "/profile", "/tournaments", "/round", "/spectate", "/broadcast-analysis":
 		default:
@@ -230,7 +208,7 @@ func handler(engine *analysis.Analyzer) http.Handler {
 			return
 		}
 		if engine == nil {
-			http.Error(w, "Run go run ./cmd/setup and restart the server to enable Stockfish.", 503)
+			http.Error(w, "Stockfish unavailable. Restart with an internet connection or supply -engine /path/to/stockfish.", 503)
 			return
 		}
 		positions, game, err := chessgif.GamePositions(req.PGN)

@@ -1,0 +1,19 @@
+Quiet Move | Local chess analysis and GIF export
+
+Extract the archive. No Go installation is needed.
+
+Windows: open QuietMove.exe.
+macOS and Linux: open a terminal in the extracted folder and run ./QuietMove
+
+Keep the terminal open while using Quiet Move. The first launch downloads
+Stockfish 18 from its official GitHub release and verifies the archive.
+On Linux ARM64 install Stockfish with your package manager first.
+To use your own engine, pass -engine /absolute/path/to/stockfish.
+To skip downloading and make plain GIFs, pass -setup=false.
+
+Quiet Move opens http://127.0.0.1:8080/ in your default browser. If another
+server uses that port, close it or pass -port 8081. Use the same browser and
+port to keep seeing your saved library. Stop the server with Ctrl+C.
+
+These beta builds are unsigned. Only use downloads you trust.
+https://github.com/trydalv/QuietMove/releases
