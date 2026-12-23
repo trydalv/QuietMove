@@ -4,16 +4,16 @@ Review a PGN game move by move with local Stockfish analysis. Optionally export 
 
 ## Download Quiet Move
 
-Get the [standalone beta](https://github.com/trydalv/QuietMove/releases/tag/v0.1.0-beta.7) and extract the archive for your computer. No Go installation is needed.
+Get the [standalone beta](https://github.com/trydalv/QuietMove/releases/tag/v0.1.0-beta.8) and extract the archive for your computer. No Go installation is needed.
 
-| Your computer | Download beta.7 |
+| Your computer | Download beta.8 |
 | --- | --- |
-| **Mac with an Apple M chip** (including Pro, Max and Ultra) | [Mac · Apple silicon](https://github.com/trydalv/QuietMove/releases/download/v0.1.0-beta.7/QuietMove-Mac-Apple-Silicon-M-Series-v0.1.0-beta.7.tar.gz) |
-| Mac with an Intel processor | [Mac · Intel](https://github.com/trydalv/QuietMove/releases/download/v0.1.0-beta.7/QuietMove-Mac-Intel-v0.1.0-beta.7.tar.gz) |
-| Windows with Intel or AMD | [Windows · Intel or AMD](https://github.com/trydalv/QuietMove/releases/download/v0.1.0-beta.7/QuietMove-Windows-Intel-AMD-x64-v0.1.0-beta.7.zip) |
-| Windows on ARM, including Snapdragon | [Windows · ARM64](https://github.com/trydalv/QuietMove/releases/download/v0.1.0-beta.7/QuietMove-Windows-ARM64-Snapdragon-v0.1.0-beta.7.zip) |
-| Linux x86_64 | [Linux · Intel or AMD](https://github.com/trydalv/QuietMove/releases/download/v0.1.0-beta.7/QuietMove-Linux-Intel-AMD-x64-v0.1.0-beta.7.tar.gz) |
-| Linux aarch64 | [Linux · ARM64](https://github.com/trydalv/QuietMove/releases/download/v0.1.0-beta.7/QuietMove-Linux-ARM64-v0.1.0-beta.7.tar.gz) |
+| **Mac with an Apple M chip** (including Pro, Max and Ultra) | [Mac · Apple silicon](https://github.com/trydalv/QuietMove/releases/download/v0.1.0-beta.8/QuietMove-Mac-Apple-Silicon-M-Series-v0.1.0-beta.8.tar.gz) |
+| Mac with an Intel processor | [Mac · Intel](https://github.com/trydalv/QuietMove/releases/download/v0.1.0-beta.8/QuietMove-Mac-Intel-v0.1.0-beta.8.tar.gz) |
+| Windows with Intel or AMD | [Windows · Intel or AMD](https://github.com/trydalv/QuietMove/releases/download/v0.1.0-beta.8/QuietMove-Windows-Intel-AMD-x64-v0.1.0-beta.8.zip) |
+| Windows on ARM, including Snapdragon | [Windows · ARM64](https://github.com/trydalv/QuietMove/releases/download/v0.1.0-beta.8/QuietMove-Windows-ARM64-Snapdragon-v0.1.0-beta.8.zip) |
+| Linux x86_64 | [Linux · Intel or AMD](https://github.com/trydalv/QuietMove/releases/download/v0.1.0-beta.8/QuietMove-Linux-Intel-AMD-x64-v0.1.0-beta.8.tar.gz) |
+| Linux aarch64 | [Linux · ARM64](https://github.com/trydalv/QuietMove/releases/download/v0.1.0-beta.8/QuietMove-Linux-ARM64-v0.1.0-beta.8.tar.gz) |
 
 On a Mac, check [Apple menu → About This Mac](https://support.apple.com/en-us/116943). If **Chip** starts with Apple M, choose **Mac · Apple silicon**. If **Processor** says Intel, choose **Mac · Intel**. On Windows, check **Settings → System → About → System type**. On Linux, run `uname -m`.
 
@@ -42,7 +42,7 @@ For an animation, open **Export as GIF** at the bottom of the page and choose **
 
 Setup downloads the official [Stockfish 18 release](https://github.com/official-stockfish/Stockfish/releases/tag/sf_18) on Windows and macOS (x64 or ARM64) and Linux x64, verifies the archive checksum and reuses the executable on later runs. On other platforms skip setup and supply a compatible engine with `go run ./cmd/web -engine /absolute/path/to/stockfish`. GIF creation works without Stockfish.
 
-To build the six archives locally, run `go run scripts/release.go v0.1.0-beta.7`. Packages and SHA-256 checksums appear in `dist/v0.1.0-beta.7/`. Updating `scripts/prerelease-version.txt` on main triggers the beta publishing workflow.
+To build the six archives locally, run `go run scripts/release.go v0.1.0-beta.8`. Packages and SHA-256 checksums appear in `dist/v0.1.0-beta.8/`. Updating `scripts/prerelease-version.txt` on main triggers the beta publishing workflow.
 
 The server listens only on this computer. It accepts one job at a time and allows three minutes plus one second per position. Balanced analysis uses two threads, 64 MiB hash and 200 ms per position. Selected positions get a second 600 ms search with two candidate moves. The extra results are saved separately alongside the original analysis. Reports include engine metadata and positions in `cache/<hash>/analysis.json`. Changing GIF options reuses the same analysis. Reports persist locally until you remove them. To restart, run just the web command. Use `-port 8081` for a different port.
 
@@ -243,6 +243,12 @@ Select a game to load the editor for analysis or GIF export. **Open review** res
 Use **Library → Export backup** to move reviews between browsers or computers. Keep the JSON file private. **Import backup** checks the PGNs against the recorded positions locally before adding missing reviews. It skips duplicates and never replaces your current games. The separate engine cache retains up to 256 MiB of reports after successful writes. **Engine → Clear analysis cache** leaves your library and Stockfish installed.
 
 The server sends the requested game ID, TV request or username and archive selection to the relevant provider. It does not upload the PGN editor, library or engine output. Profile responses are reused for five minutes in server memory, capped at 24 MiB total. Individual responses are limited to 16 MiB. Requests run serially and a rate limit pauses requests to that provider for a minute. Offline PGN review and GIF export remain available.
+
+## Training
+
+Use the evaluation history buttons to jump between critical moves. Choose **Explore position → Analyze deeper** for a two-second Stockfish search without changing the saved review.
+
+**Library → Practice due positions** combines mistakes from both sides across saved games. A reveal or skip schedules another attempt in ten minutes. A hinted solution returns after one day. Unassisted solves extend the interval to 2, 4, 7, 14 and 30 days. Scheduling stays in this browser and is separate from library backups.
 
 ## Development
 

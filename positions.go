@@ -52,6 +52,10 @@ func CommentedPositions(pgn string, comment func(int, string)) ([]analysis.Posit
 			p.Terminal = "checkmate"
 		case chess.Stalemate:
 			p.Terminal = "stalemate"
+		default:
+			if i == len(r.positions)-1 && r.automaticDraw {
+				p.Terminal = "draw"
+			}
 		}
 		list[i] = p
 	}

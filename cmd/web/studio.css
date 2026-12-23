@@ -1,4 +1,4 @@
-#results.frozen #history{display:none}
+#results.frozen #history,.broadcast #critical{display:none}
 #setupNotice{padding:.8rem 5%;background:var(--soft);color:var(--ink)}
 #engineDetails{white-space:pre-line;line-height:1.8}
 #engineDialog{overflow-wrap:anywhere}

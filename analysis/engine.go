@@ -158,7 +158,7 @@ func searchPosition(u uciSession, millis int, history string, pos Position, comp
 		} else {
 			e.WDL[2] = 1000
 		}
-	case "stalemate":
+	case "stalemate", "draw":
 		e.Unit = "cp"
 		e.WDL[1] = 1000
 	default:

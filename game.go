@@ -9,11 +9,12 @@ import (
 )
 
 type replay struct {
-	tags      map[string]string
-	positions []*chess.Position
-	moves     []*chess.Move
-	labels    []string
-	result    string
+	tags          map[string]string
+	positions     []*chess.Position
+	moves         []*chess.Move
+	labels        []string
+	result        string
+	automaticDraw bool
 }
 
 // Keep unknown tokens so that malformed moves cannot silently disappear.
@@ -101,6 +102,7 @@ func parseComments(pgn string, comment func(int, string)) (*replay, error) {
 		r.labels = append(r.labels, label)
 	}
 	r.positions, r.moves = game.Positions(), game.Moves()
+	r.automaticDraw = game.Outcome() == chess.Draw
 	if r.result == "" {
 		r.result = r.tags["Result"]
 	}

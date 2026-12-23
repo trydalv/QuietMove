@@ -177,6 +177,7 @@ func (s *workspace) handler() http.Handler {
 			Ply         int
 			Moves       []string
 			LegalOnly   bool
+			Deep        bool
 			CacheOnly   bool
 			Size, Delay int
 			Annotations chessgif.Annotations
@@ -200,6 +201,9 @@ func (s *workspace) handler() http.Handler {
 			return
 		}
 		if r.URL.Path == "/variation" {
+			if req.Deep && engine != nil {
+				engine = engine.Deeper()
+			}
 			serveVariation(w, r, engine, busy, req.PGN, req.Ply, req.Moves, req.LegalOnly)
 			return
 		}

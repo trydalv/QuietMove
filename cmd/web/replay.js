@@ -76,6 +76,7 @@ function describeMove(previous,p){
  if(!r)reason='Select a move to compare it with Stockfish’s choice.'
  else if(p.terminal==='checkmate')reason=r.side+' delivered checkmate.'
  else if(p.terminal==='stalemate')reason='The game ended in stalemate.'
+ else if(p.terminal==='draw')reason='The game ended in an automatic draw.'
  else if(!reason&&r.label==='Forced')reason='This was the only legal move.'
  else if(!reason&&previous.bestMove===p.played)reason=r.side+' played Stockfish’s first choice.'
  else if(!reason)reason=r.side+' could have played '+r.recommendedSAN+' instead. '+turn+' to move.'

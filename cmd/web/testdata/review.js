@@ -101,6 +101,15 @@ async function reviewChecks(){
  let rejected=false
  try{await library.merge(file)}catch{rejected=true}
  check(rejected&&(await library.backup()).records.length===2,'invalid import modified data')
+ data.positions[1].fen=ps[1].fen
+ data.positions[1].review.label='Mistake'
+ data.positions[0].bestMove='d2d4'
+ grading.white=1400
+ item.meta.id=JSON.stringify([pgn,grading])
+ await library.merge(file)
+ check((await library.duePositions()).length===1,'missing practice position')
+ library.schedule(ps[0],true,false)
+ check((await library.duePositions()).length===0,'solved position due immediately')
 }
 function finishChecks(result){
  document.body=document.createElement('body')

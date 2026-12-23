@@ -17,6 +17,9 @@ type Continuation struct {
 	SAN  []string `json:"san"`
 }
 
+// Deeper uses a separate search budget without changing saved review settings.
+func (a Analyzer) Deeper() *Analyzer { a.cfg.Millis = 1000; return &a }
+
 // Continuations searches just the displayed position, separate from the
 // recorded game's grades and disk cache.
 func (a *Analyzer) Continuations(ctx context.Context, g *chess.Game) ([]Continuation, error) {

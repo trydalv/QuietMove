@@ -13,8 +13,21 @@ function setupPractice(positions,button,enter,exit,clear,replayChoice,resetChoic
  el('train').disabled=!errors.length
  el('train').title=errors.length?'Practice mistakes, blunders and missed wins':'No mistakes, blunders or missed wins in this review'
  el('endTraining').onclick=exit
+ let nextDue
+ el('train').startDue=(ply,next,remaining)=>{
+  el('train').onclick()
+  nextDue=next
+  el('nextDue').textContent='Next due position · '+remaining+' left'
+  queue=[ply]
+  outcomes=[]
+  step=0
+  choices.hidden=true
+  el('exercise').hidden=false
+  start()
+ }
  el('train').onclick=()=>{
   exit()
+  nextDue=null
   panel.hidden=false
   el('results').classList.add('trainingGame')
   el('review').classList.add('training')
@@ -41,6 +54,8 @@ function setupPractice(positions,button,enter,exit,clear,replayChoice,resetChoic
   el('count').textContent='Position '+(step+1)+' of '+queue.length+' · '+solved()+' solved'
  }
  function start(){
+  el('nextDue').hidden=true
+  el('advance').hidden=false
   showingPlayed=false
   lastComparison=null
   comparison.hidden=true
@@ -126,6 +141,7 @@ function setupPractice(positions,button,enter,exit,clear,replayChoice,resetChoic
   if(locked)return
   locked=true
   clear()
+  library.schedule(before(),success,outcomes[step]==='hinted')
   outcomes[step]=success?'solved':'revealed'
   count()
   verdict=text
@@ -133,6 +149,10 @@ function setupPractice(positions,button,enter,exit,clear,replayChoice,resetChoic
   if(success)el('prompt').textContent='Solved'
   el('hintMove').hidden=el('answer').hidden=el('again').hidden=true
   el('advance').textContent=step+1===queue.length?'Finish':'Next position'
+  if(nextDue){
+   el('advance').hidden=true
+   el('nextDue').hidden=false
+  }
  }
  el('hintMove').onclick=()=>{
   outcomes[step]='hinted'
@@ -147,7 +167,11 @@ function setupPractice(positions,button,enter,exit,clear,replayChoice,resetChoic
  el('advance').onclick=()=>{
   resetChoice()
   if(finished){step=0;outcomes=[];start();return}
-  if(!locked)outcomes[step]='skipped'
+  if(!locked){
+   outcomes[step]='skipped'
+   library.schedule(before(),false,false)
+   if(nextDue){el('nextDue').onclick();return}
+  }
   if(step+1<queue.length){step++;start();return}
   locked=finished=true
   comparison.hidden=true
@@ -157,6 +181,13 @@ function setupPractice(positions,button,enter,exit,clear,replayChoice,resetChoic
   feedback.textContent='Moves solved with hints count. Revealed or skipped positions do not.'
   el('hintMove').hidden=el('answer').hidden=el('again').hidden=true
   el('advance').textContent='Practice again'
+ }
+ el('nextDue').onclick=async()=>{
+  const next=nextDue
+  if(!next||el('nextDue').disabled)return
+  el('nextDue').disabled=true
+  try{await next()}catch{feedback.textContent='Could not open the next saved game. Return to the library to resume.'}
+  finally{el('nextDue').disabled=false}
  }
  function render(entry,index){
   if(!index||finished)return

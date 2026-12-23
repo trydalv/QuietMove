@@ -144,8 +144,21 @@ function overview(data){
  slider.max=last
  slider.value=0
  const showBoard=setupReplay(data.positions,values)
+ const critical=data.positions.flatMap((p,i)=>['Mistake','Blunder','Missed Win','Only Move','Brilliant'].includes(p.review?.label)?[i]:[])
+ el('critical').hidden=!critical.length
+ function jumpCritical(direction){
+  const target=(direction>0?critical:[...critical].reverse()).find(i=>(i-slider.value)*direction>0)
+  if(target==null)return
+  filters(data.positions)
+  slider.value=target
+  slider.dispatchEvent(new Event('input'))
+ }
+ el('prevCritical').onclick=()=>jumpCritical(-1)
+ el('nextCritical').onclick=()=>jumpCritical(1)
  function draw(event){
   const index=+slider.value,p=data.positions[index]
+  el('prevCritical').disabled=!critical.some(i=>i<index)
+  el('nextCritical').disabled=!critical.some(i=>i>index)
   el('readout').textContent=p.after+' · '+scoreText(p)+(p.review?' · '+p.review.label:'')
   if(event?.type==='input')leaveVariation()
   showBoard(index)

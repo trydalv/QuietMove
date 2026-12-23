@@ -69,6 +69,7 @@ function setupVariation({board,tiles,men,positions,frames,paint,place,values,ori
  el('tryBest').onclick=()=>enter(current()-1,positions[current()-1].bestMove)
  el('returnGame').onclick=exit
  el('retrySearch').onclick=()=>load()
+ el('deepSearch').onclick=()=>load(null,false,true)
  function seek(i){
   if(practice.active)return
   if(i<0||i>=trail.length)return
@@ -151,6 +152,7 @@ function setupVariation({board,tiles,men,positions,frames,paint,place,values,ori
  }
  function drawLines(){
   const {p,lines}=node()
+  el('deepSearch').disabled=!!p.terminal
   el('retrySearch').hidden=true
   el('toMove').textContent=p.terminal?p.terminal[0].toUpperCase()+p.terminal.slice(1):(p.fen.split(' ')[1]==='w'?'White':'Black')+' to move'
   el('lineDepth').textContent=lines?'Stockfish · Depth '+lines[0].depth:''
@@ -168,7 +170,7 @@ function setupVariation({board,tiles,men,positions,frames,paint,place,values,ori
    list.append(b)
   }
  }
- async function load(move,rewind=false){
+ async function load(move,rewind=false,deep=false){
   request?.abort()
   const controller=new AbortController()
   request=controller
@@ -181,9 +183,9 @@ function setupVariation({board,tiles,men,positions,frames,paint,place,values,ori
   }
   const moves=trail.slice(1,index+1).map(v=>v.p.played)
   if(move)moves.push(move)
-  const payload={pgn:getPGN(),ply:base,moves,legalOnly:practice.active&&!move}
+  const payload={pgn:getPGN(),ply:base,moves,legalOnly:practice.active&&!move,deep}
   el('retrySearch').hidden=true
-  status.textContent=move?'Playing move…':'Evaluating…'
+  status.textContent=deep?'Searching deeper…':move?'Playing move…':'Evaluating…'
   try{
    for await(const update of updates('/variation',payload,controller.signal)){
     if(controller.signal.aborted)return
@@ -198,7 +200,7 @@ function setupVariation({board,tiles,men,positions,frames,paint,place,values,ori
       redraw()
      }else{
       Object.assign(node().p,update)
-      if(!practice.active){drawBook(node().p);drawLines()}
+      if(!practice.active){drawBook(node().p);if(!deep)drawLines()}
       highlight()
       if(queued!==null){const to=queued;queued=null;drop(to)}
       if(practice.active)return

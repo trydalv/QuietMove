@@ -45,8 +45,10 @@ Library backups use versioned JSON and merge without overwriting existing review
 
 ## Beta 8 — training
 
-- [ ] QM-015, 021 Align automatic draws in review and exploration. Explain grading in Stockfish units with SAN replies.
-- [ ] Add critical-moment navigation, deeper searches per position and spaced repetition across saved games. Keep original grades reproducible.
+- [x] QM-015, 021 Align automatic draws in review and exploration. Explain grading in Stockfish units with SAN replies.
+- [x] Add critical-moment navigation, deeper searches per position and spaced repetition across saved games. Keep original grades reproducible.
+
+Try Library → Practice due positions. Progress stays in local browser storage. Critical move navigation uses review labels. Deeper analysis searches for two seconds and leaves recorded grades intact.
 
 ## Beta 9 — variations and sharing
 

@@ -134,7 +134,26 @@ func refine(before Evaluation, after *Evaluation, verified Evaluation) {
 	} else {
 		return
 	}
-	review.Reason = fmt.Sprintf("The next choice (%s) scores %.1f percentage points lower for %s.", pair.Second.Move, float64(gap)/20, review.Side)
+	if start, err := chess.FEN(before.FEN); err == nil {
+		pos := chess.NewGame(start).Position()
+		for _, m := range pos.ValidMoves() {
+			if m.String() == pair.Second.Move {
+				alternative := chess.AlgebraicNotation{}.Encode(pos, m)
+				review.Reason = fmt.Sprintf("Stockfish evaluates %s at %s and %s at %s from White’s perspective.", review.Recommended, displayScore(pair.First.Score), alternative, displayScore(pair.Second.Score))
+				break
+			}
+		}
+	}
+}
+
+func displayScore(s Score) string {
+	if s.Unit == "mate" {
+		if s.Value < 0 {
+			return fmt.Sprintf("−M%d", -s.Value)
+		}
+		return fmt.Sprintf("M%d", s.Value)
+	}
+	return fmt.Sprintf("%+.2f", float64(s.Value)/100)
 }
 
 // Require an immediate capture by the opponent's best reply. Discount

@@ -275,6 +275,59 @@ const library=(()=>{
    el('cursor').value=ply
    el('cursor').dispatchEvent(new Event('input'))
   }
+  return true
+ }
+ function trainingKey(p){return 'quiet.practice.'+p.fen.split(' ',4).join(' ')}
+ function progress(p){
+  try{return JSON.parse(localStorage.getItem(trainingKey(p)))||{}}catch{return {}}
+ }
+ function schedule(p,success,hinted){
+  if(!p.fen)return
+  const old=progress(p)
+  const streak=success&&!hinted?Math.min(5,(old.streak||0)+1):0
+  const days=success?[1,2,4,7,14,30][streak]:0
+  const due=Date.now()+(days?days*86400000:600000)
+  try{localStorage.setItem(trainingKey(p),JSON.stringify({streak,due}))}catch{}
+ }
+ async function duePositions(){
+  const games=new Map((await metadata()).map(g=>[g.id,g]))
+  const due=new Map(),now=Date.now()
+  await transaction('readonly',(_,reviews)=>{
+   const req=reviews.openCursor()
+   req.onsuccess=()=>{
+    const cursor=req.result
+    if(!cursor)return
+    const item=games.get(cursor.key)
+    if(item){
+     const ps=cursor.value.data.positions
+     ps.forEach((p,i)=>{
+      if(!i||!['Mistake','Blunder','Missed Win'].includes(p.review?.label)||!ps[i-1].bestMove)return
+      const key=trainingKey(ps[i-1]),when=progress(ps[i-1]).due||0
+      if(when<=now&&(!due.has(key)||due.get(key).item.time<item.time))due.set(key,{item,ply:i,when})
+     })
+    }
+    cursor.continue()
+   }
+  })
+  return [...due.values()].sort((a,b)=>a.when-b.when||b.item.time-a.item.time)
+ }
+ el('duePractice').onclick=async()=>{
+  const status=el('dueStatus')
+  el('duePractice').disabled=true
+  try{
+   const list=await duePositions()
+   if(!list.length){status.textContent='No positions due right now.';return}
+   async function next(){
+    const target=list[0]
+    if(!target)return
+    if(!await restore(target.item))return
+    list.shift()
+    el('train').startDue(target.ply,list.length?next:null,list.length)
+    el('study').scrollIntoView({block:'start'})
+   }
+   await next()
+  }catch{status.textContent='Could not load training positions.'}
+  finally{el('duePractice').disabled=false}
  }
  function render(){
   const query=el('findGame').value.toLowerCase().trim().split(/\s+/)
@@ -366,7 +419,7 @@ const library=(()=>{
    showStats([...latest.values()].sort((a,b)=>b.time-a.time).flatMap(g=>g.rows),restore)
   }catch{el('statsInfo').textContent='Could not read saved reviews.'}
  }
- return {review,history,reviewed,restore,backup,merge}
+ return {review,history,reviewed,restore,backup,merge,schedule,duePositions}
 })()
 
 // Use objective grades throughout so rating overrides cannot change the totals.

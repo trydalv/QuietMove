@@ -2,6 +2,17 @@ package chessgif
 
 import "testing"
 
+func TestAutomaticDraw(t *testing.T) {
+	ps, err := Positions("[FEN \"7k/8/8/8/8/8/p7/7K b - - 0 42\"]\n42... a1=N")
+	if err != nil || ps[1].Terminal != "draw" {
+		t.Fatal(err, ps)
+	}
+	ps, err = Positions("1. e4 e5 1/2-1/2")
+	if err != nil || ps[2].Terminal != "" {
+		t.Fatal("agreed draw treated as automatic", err)
+	}
+}
+
 func TestDottedPGNTokens(t *testing.T) {
 	for _, pgn := range []string{"1. e4 e5 2. Nf3. *", "1.e4 e5 bogus.", "1.e4 1..e5", "1.e4 1....e5"} {
 		if _, err := parse(pgn); err == nil {

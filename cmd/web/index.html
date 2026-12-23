@@ -27,6 +27,7 @@ try{if(localStorage.getItem('studioDark')==='false')document.documentElement.cla
 <div class="row"><h2 id="libraryTitle">Game library</h2><button id="closeLibrary">Close</button></div>
 <div id="libraryTabs"><button id="gamesTab" aria-pressed="true">Games</button><button id="statsTab" aria-pressed="false">Player stats</button></div>
 <section id="savedGames">
+<div class="row"><button id="duePractice">Practice due positions</button><small id="dueStatus">Review mistakes across saved games.</small></div>
 <div class="row"><button id="backup">Export backup</button><button id="restoreBackup">Import backup</button><input hidden type="file" id="backupFile" accept=".json,application/json"></div>
 <small id="backupStatus" role="status"></small>
 <p>Completed reviews are saved in this browser. Select a game to reopen it.</p>
@@ -180,6 +181,7 @@ try{if(localStorage.getItem('studioDark')==='false')document.documentElement.cla
 <div id="trainingActions">
 <button id="hintMove">Hint</button><button id="answer">Show solution</button>
 <button id="again">Try again</button><button id="advance">Next</button>
+<button id="nextDue" hidden>Next due position</button>
 </div></div></section>
 <section id="variation" hidden>
 <div class="row"><h2>Variation</h2><button id="returnGame">Back to game</button></div>
@@ -198,6 +200,7 @@ try{if(localStorage.getItem('studioDark')==='false')document.documentElement.cla
 <div id="lineStatus" role="status"></div>
 <div id="lines"></div>
 <button id="retrySearch" hidden>Retry analysis</button>
+<button id="deepSearch">Analyze deeper · 2 s</button>
 <p>Play a move on the board or select a line to play its first move. Use ← → to review this variation. Esc returns to the game.</p>
 <p>Right-drag to draw arrows. Right-click to mark a square. Left-click to clear marks.</p>
 <p>The evaluation history and exports follow the recorded game.</p>
@@ -221,6 +224,7 @@ try{if(localStorage.getItem('studioDark')==='false')document.documentElement.cla
 <p>Above the center line favors White. Below it favors Black. Select a position to see the evaluation.</p>
 <output id="readout" for="cursor"></output>
 <canvas id="chart" aria-label="Evaluation from the starting position to the final move"></canvas>
+<div class="row" id="critical"><button id="prevCritical">← Previous critical move</button><button id="nextCritical">Next critical move →</button></div>
 <input type="range" min="0" id="cursor" aria-label="Position in game"></details>
 <p>Select a player or grade to filter the move list. Select the player again to show both sides.</p>
 <details><summary>How are moves graded?</summary>
