@@ -4,7 +4,7 @@ Review a PGN game move by move with local Stockfish analysis. Optionally export 
 
 ## Download Quiet Move
 
-Get the [standalone beta](https://github.com/trydalv/QuietMove/releases/tag/v0.1.0-beta.1) and extract the archive for your computer. No Go installation is needed.
+Get the [standalone beta](https://github.com/trydalv/QuietMove/releases/tag/v0.1.0-beta.2) and extract the archive for your computer. No Go installation is needed.
 
 | System | Choose | Launch |
 | --- | --- | --- |
@@ -12,7 +12,7 @@ Get the [standalone beta](https://github.com/trydalv/QuietMove/releases/tag/v0.1
 | macOS | `macOS-arm64.tar.gz` for Apple silicon, `macOS-amd64.tar.gz` for Intel | Run `./QuietMove` in the extracted folder |
 | Linux | `linux-amd64.tar.gz` or `linux-arm64.tar.gz` | Run `./QuietMove` in the extracted folder |
 
-These beta binaries are unsigned. The launcher opens your browser after checking Stockfish. Keep the terminal open and press Ctrl+C to stop. If port 8080 is already in use, stop the other instance or pass `-port 8081`. The browser library is specific to the browser and port.
+These beta binaries are unsigned. The launcher opens your browser after checking Stockfish. Keep the terminal open and press Ctrl+C to stop. Launching again reopens the running app. If another program occupies port 8080, Quiet Move tries ports 8081 through 8089. The browser library is specific to the browser and port.
 
 On first launch the app downloads Stockfish once, except on Linux ARM64 where you should install Stockfish with your package manager. Use `-engine /path/to/stockfish` for a custom build. For offline GIF export pass `-setup=false`. The standalone app stores the engine and reviews under `QuietMove` in your user cache directory. Pass `-data-dir` to choose another folder or `-open=false` to skip browser launch.
 
@@ -35,7 +35,7 @@ For an animation, open **Export as GIF** at the bottom of the page and choose **
 
 Setup downloads the official [Stockfish 18 release](https://github.com/official-stockfish/Stockfish/releases/tag/sf_18) on Windows and macOS (x64 or ARM64) and Linux x64, verifies the archive checksum and reuses the executable on later runs. On other platforms skip setup and supply a compatible engine with `go run ./cmd/web -engine /absolute/path/to/stockfish`. GIF creation works without Stockfish.
 
-To build the six archives locally, run `go run scripts/release.go v0.1.0-beta.1`. Packages and SHA-256 checksums appear in `dist/v0.1.0-beta.1/`. Updating `scripts/prerelease-version.txt` on main triggers the beta publishing workflow.
+To build the six archives locally, run `go run scripts/release.go v0.1.0-beta.2`. Packages and SHA-256 checksums appear in `dist/v0.1.0-beta.2/`. Updating `scripts/prerelease-version.txt` on main triggers the beta publishing workflow.
 
 The server listens only on this computer. It accepts one job at a time and allows three minutes plus one second per position. Balanced analysis uses two threads, 64 MiB hash and 200 ms per position. Selected positions get a second 600 ms search with two candidate moves. The extra results are saved separately alongside the original analysis. Reports include engine metadata and positions in `cache/<hash>/analysis.json`. Changing GIF options reuses the same analysis. Reports persist locally until you remove them. To restart, run just the web command. Use `-port 8081` for a different port.
 

@@ -11,8 +11,9 @@ On Linux ARM64 install Stockfish with your package manager first.
 To use your own engine, pass -engine /absolute/path/to/stockfish.
 To skip downloading and make plain GIFs, pass -setup=false.
 
-Quiet Move opens http://127.0.0.1:8080/ in your default browser. If another
-server uses that port, close it or pass -port 8081. Use the same browser and
+Quiet Move opens http://127.0.0.1:8080/ in your default browser. Launching again
+reopens the running app. Other programs on port 8080 trigger a fallback
+to the next available port through 8089. Use the same browser and
 port to keep seeing your saved library. Stop the server with Ctrl+C.
 
 These beta builds are unsigned. Only use downloads you trust.
