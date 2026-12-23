@@ -4,22 +4,26 @@ Review a PGN game move by move with local Stockfish analysis. Optionally export 
 
 ## Download Quiet Move
 
-Get the [standalone beta](https://github.com/trydalv/QuietMove/releases/tag/v0.1.0-beta.10) and extract the archive for your computer. No Go installation is needed.
+Get the [standalone release](https://github.com/trydalv/QuietMove/releases/tag/v1.0.0) and extract the archive for your computer. No Go installation is needed.
 
-| Your computer | Download beta.10 |
+| Your computer | Download 1.0.0 |
 | --- | --- |
-| **Mac with an Apple M chip** (including Pro, Max and Ultra) | [Mac · Apple silicon](https://github.com/trydalv/QuietMove/releases/download/v0.1.0-beta.10/QuietMove-Mac-Apple-Silicon-M-Series-v0.1.0-beta.10.tar.gz) |
-| Mac with an Intel processor | [Mac · Intel](https://github.com/trydalv/QuietMove/releases/download/v0.1.0-beta.10/QuietMove-Mac-Intel-v0.1.0-beta.10.tar.gz) |
-| Windows with Intel or AMD | [Windows · Intel or AMD](https://github.com/trydalv/QuietMove/releases/download/v0.1.0-beta.10/QuietMove-Windows-Intel-AMD-x64-v0.1.0-beta.10.zip) |
-| Windows on ARM, including Snapdragon | [Windows · ARM64](https://github.com/trydalv/QuietMove/releases/download/v0.1.0-beta.10/QuietMove-Windows-ARM64-Snapdragon-v0.1.0-beta.10.zip) |
-| Linux x86_64 | [Linux · Intel or AMD](https://github.com/trydalv/QuietMove/releases/download/v0.1.0-beta.10/QuietMove-Linux-Intel-AMD-x64-v0.1.0-beta.10.tar.gz) |
-| Linux aarch64 | [Linux · ARM64](https://github.com/trydalv/QuietMove/releases/download/v0.1.0-beta.10/QuietMove-Linux-ARM64-v0.1.0-beta.10.tar.gz) |
+| **Mac with an Apple M chip** (including Pro, Max and Ultra) | [Mac · Apple silicon](https://github.com/trydalv/QuietMove/releases/download/v1.0.0/QuietMove-Mac-Apple-Silicon-M-Series-v1.0.0.tar.gz) |
+| Mac with an Intel processor | [Mac · Intel](https://github.com/trydalv/QuietMove/releases/download/v1.0.0/QuietMove-Mac-Intel-v1.0.0.tar.gz) |
+| Windows with Intel or AMD | [Windows · Intel or AMD](https://github.com/trydalv/QuietMove/releases/download/v1.0.0/QuietMove-Windows-Intel-AMD-x64-v1.0.0.zip) |
+| Windows on ARM, including Snapdragon | [Windows · ARM64](https://github.com/trydalv/QuietMove/releases/download/v1.0.0/QuietMove-Windows-ARM64-Snapdragon-v1.0.0.zip) |
+| Linux x86_64 | [Linux · Intel or AMD](https://github.com/trydalv/QuietMove/releases/download/v1.0.0/QuietMove-Linux-Intel-AMD-x64-v1.0.0.tar.gz) |
+| Linux aarch64 | [Linux · ARM64](https://github.com/trydalv/QuietMove/releases/download/v1.0.0/QuietMove-Linux-ARM64-v1.0.0.tar.gz) |
 
 On a Mac, check [Apple menu → About This Mac](https://support.apple.com/en-us/116943). If **Chip** starts with Apple M, choose **Mac · Apple silicon**. If **Processor** says Intel, choose **Mac · Intel**. On Windows, check **Settings → System → About → System type**. On Linux, run `uname -m`.
 
 Extract the archive. On Windows, open `QuietMove.exe`. On macOS or Linux, run `./QuietMove` in the extracted folder. Click the Quiet Move logo or name to return to the game review.
 
-These beta binaries are unsigned. Your browser opens while Stockfish starts. Open **Engine** for version information, setup progress, retry and repair options. Keep the terminal open and press Ctrl+C to stop. Launching again reopens the same version. Stop an older version before upgrading. Quiet Move remembers its first available port from 8080 through 8089. Each browser and port has its own library.
+These binaries are not publisher-signed or notarized. Compare your archive’s SHA-256 checksum with [SHA256SUMS.txt](https://github.com/trydalv/QuietMove/releases/download/v1.0.0/SHA256SUMS.txt). Windows or macOS may warn or block launch.
+
+**Upgrading from a beta?** Export a library backup first. Stop the old server with Ctrl+C and launch the new executable in the same browser and on the same port to see your saved games.
+
+Your browser opens while Stockfish starts. Open **Engine** for version information, setup progress, retry and repair options. Keep the terminal open and press Ctrl+C to stop. Launching again reopens the same version. Stop an older version before upgrading. Quiet Move remembers its first available port from 8080 through 8089. Each browser and port has its own library.
 
 On first launch the app downloads Stockfish once, except on Linux ARM64 where you should install Stockfish with your package manager. Use `-engine /path/to/stockfish` for a custom build. For offline GIF export pass `-setup=false`. The standalone app stores the engine and reviews under `QuietMove` in your user cache directory. Pass `-data-dir` to choose another folder or `-open=false` to skip browser launch.
 

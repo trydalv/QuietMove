@@ -14,7 +14,7 @@
 
 The module root keeps the original [Go API](../chessgif.go) and embeds the example PGN. Run commands from the repository root.
 
-To build the six archives locally, run `go run scripts/release.go v0.1.0-beta.10`. Packages and SHA-256 checksums appear in `dist/v0.1.0-beta.10/`. Updating `scripts/prerelease-version.txt` on main triggers the beta publishing workflow.
+To build the six archives locally, run `go run scripts/release.go v1.0.0`. Packages and SHA-256 checksums appear in `dist/v1.0.0/`. Updating `scripts/version.txt` on main triggers the [release workflow](../.github/workflows/release.yml). A `-beta.N` suffix creates a prerelease. A plain `vMAJOR.MINOR.PATCH` tag publishes the latest stable release after the six platform checks pass.
 
 The server listens only on this computer. Live analysis and GIF encoding have separate capacity. A review allows three minutes plus one second per position. Balanced analysis uses two threads, 64 MiB hash and 200 ms per position. Selected positions get a second 600 ms search with two candidate moves. The extra results are saved separately alongside the original analysis. Reports include engine metadata and positions in `cache/<hash>/analysis.json`. Changing GIF options reuses the same analysis. Oldest reports are evicted above 256 MiB. To restart, run just the web command. Use `-port 8081` for a different port.
 

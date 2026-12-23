@@ -1,8 +1,8 @@
-name: Quiet Move prerelease
+name: Quiet Move release
 on:
   push:
     branches: [main]
-    paths: [scripts/prerelease-version.txt]
+    paths: [scripts/version.txt]
   workflow_dispatch:
 permissions:
   contents: read
@@ -19,8 +19,8 @@ jobs:
       - run: go test ./... && go vet ./...
       - name: Build and verify all downloads
         run: |
-          version=$(cat scripts/prerelease-version.txt)
-          [[ "$version" =~ ^v[0-9]+\.[0-9]+\.[0-9]+-beta\.[0-9]+$ ]]
+          version=$(cat scripts/version.txt)
+          [[ "$version" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-beta\.[0-9]+)?$ ]]
           go run scripts/release.go "$version"
           cd "dist/$version"
           sha256sum -c SHA256SUMS.txt
@@ -71,13 +71,13 @@ jobs:
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
-          $version = (Get-Content -Raw scripts/prerelease-version.txt).Trim()
+          $version = (Get-Content -Raw scripts/version.txt).Trim()
           Expand-Archive -LiteralPath "downloads/QuietMove-${{ matrix.package }}-$version.zip" -DestinationPath unpacked
       - name: Verify native startup, analysis, GIF export and browser workflows
         shell: bash
         run: |
           set -euo pipefail
-          export QUIETMOVE_VERSION=$(tr -d '\r\n' < scripts/prerelease-version.txt)
+          export QUIETMOVE_VERSION=$(tr -d '\r\n' < scripts/version.txt)
           archive=$(echo downloads/QuietMove-${{ matrix.package }}-"$QUIETMOVE_VERSION".*)
           case "$RUNNER_OS" in
             Windows)
@@ -122,13 +122,18 @@ jobs:
         with:
           name: downloads
           path: downloads
-      - name: Publish beta with verified archives
+      - name: Publish verified archives
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          version=$(cat scripts/prerelease-version.txt)
+          version=$(cat scripts/version.txt)
           cd downloads
           sha256sum -c SHA256SUMS.txt
+          if [[ "$version" == *-beta.* ]]; then
+            mode=--prerelease
+          else
+            mode=--latest
+          fi
           gh release create "$version" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
-            --prerelease --title "Quiet Move $version" --notes-file ../scripts/START-HERE.txt \
+            "$mode" --title "Quiet Move $version" --notes-file ../scripts/START-HERE.txt \
             *.zip *.tar.gz SHA256SUMS.txt

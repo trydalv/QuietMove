@@ -1,6 +1,6 @@
 # Quiet Move milestones
 
-These are proposed release targets in implementation order. Checking a box means the change was tested locally. Publishing is a separate decision.
+The milestones below track implementation and verification. See [GitHub Releases](https://github.com/trydalv/QuietMove/releases) for published builds.
 
 ## Beta 4 — trustworthy analysis and review
 
@@ -61,14 +61,14 @@ Regenerate opening assets with `go generate ./cmd/web`. Browser coverage exports
 
 - [x] QM-024 Support keyboard square selection, focus restoration and reduced motion.
 - [x] QM-026 Centralize review, exploration, practice and broadcast transitions. Keep frontend assets embedded and test cancellation on mode changes.
-- [ ] QM-028 Require successful native checks for all six archives before publication. Confirm a full workflow run before declaring 1.0 ready.
+- [x] QM-028 Require successful native checks for all six archives before publication. All six native jobs passed on [Beta 10](https://github.com/trydalv/QuietMove/actions/runs/51454843360). Stable builds repeat the checks on their own archives.
 
 ### Beta 10 verification
 
-The native jobs in `.github/workflows/prerelease.yml` extract the release archive on each matching [GitHub runner](https://docs.github.com/en/actions/reference/runners/github-hosted-runners). They run the browser and engine suites and use `TestPackagedStartup` to check notices, version, engine readiness and a decoded annotated GIF. Locally set `QUIETMOVE_BINARY` to the extracted executable and `QUIETMOVE_VERSION` to its tag alongside the Beta 4 test variables. Linux ARM64 uses the system Stockfish package.
+The native jobs in `.github/workflows/release.yml` extract the release archive on each matching [GitHub runner](https://docs.github.com/en/actions/reference/runners/github-hosted-runners). They run the browser and engine suites and use `TestPackagedStartup` to check notices, version, engine readiness and a decoded annotated GIF. Locally set `QUIETMOVE_BINARY` to the extracted executable and `QUIETMOVE_VERSION` to its tag alongside the Beta 4 test variables. Linux ARM64 uses the system Stockfish package.
 
-Before stable release, manually check keyboard navigation with a screen reader, promotion, both orientations and reduced motion. Verify startup from a fresh download on each OS outside the CI environment.
+The browser suite covers keyboard moves, focus restoration, promotion, a flipped board, delayed engine responses and reduced motion. Manual verification with assistive technologies and a fresh download on physical devices remains separate from CI.
 
-### Signing decision before stable release
+### Distribution and signing
 
-Beta downloads remain unsigned by a verified publisher. For stable distribution, use a protected release environment with a publisher identity. On macOS sign the binary with Developer ID and follow [Apple’s notarization process](https://developer.apple.com/documentation/security/notarizing-macos-software-before-distribution). On Windows use [SignTool](https://learn.microsoft.com/en-us/windows/win32/seccrypto/signtool) to sign, timestamp and verify the executable. For Linux publish a detached signature of the checksum manifest and a separately verifiable public key. Package signed binaries before generating final checksums and running native tests. No signing credentials are required for beta tests.
+Version 1.0.0 ships with checksums and without publisher signatures or notarization. For a future signed release, use a protected release environment with a publisher identity. On macOS sign the binary with Developer ID and follow [Apple’s notarization process](https://developer.apple.com/documentation/security/notarizing-macos-software-before-distribution). On Windows use [SignTool](https://learn.microsoft.com/en-us/windows/win32/seccrypto/signtool) to sign, timestamp and verify the executable. For Linux publish a detached signature of the checksum manifest and a separately verifiable public key. Package signed binaries before generating final checksums and running native tests. No signing credentials are required for beta tests.
