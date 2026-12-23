@@ -53,7 +53,10 @@ button:hover,a:hover{text-decoration:underline}button:disabled{opacity:.5;cursor
 #status,#gifStatus{font-size:14px;margin-top:10px;color:var(--muted)}
 #status:empty,#gifStatus:empty{display:none}
 #status.error,#gifStatus.error{color:var(--error)}
-#board{background:#e9e4d9;aspect-ratio:8/9;margin:12px 0;border-radius:12px;overflow:hidden;box-shadow:0 8px 22px #271e1414}img{display:block;width:100%}
+#board{background:#e9e4d9;aspect-ratio:8/9;margin:12px 0;border-radius:12px;overflow:hidden;box-shadow:0 8px 22px #271e1414}
+#preview{display:block;width:100%}
+header img{flex:none}
+header span{white-space:nowrap}
 #results{grid-column:1/-1;background:var(--card);padding:20px;border-radius:12px;border:1px solid var(--border)}
 table{border-collapse:collapse;width:100%;white-space:nowrap;text-align:left;font-variant-numeric:tabular-nums}td,th{padding:9px;border-bottom:1px solid var(--border)}th{position:sticky;top:0;background:var(--soft)}#results p{font-size:13px;margin:8px 0 16px}
 @media(max-width:760px){main{grid-template-columns:1fr;gap:22px;max-width:530px;padding-top:16px}textarea{height:162px}header{font-size:16px}small{font-size:11px}select{padding:9px}}
