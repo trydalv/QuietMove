@@ -59,6 +59,16 @@ Regenerate opening assets with `go generate ./cmd/web`. Browser coverage exports
 
 ## 1.0 — platform and accessibility
 
-- [ ] QM-024 Support keyboard square selection, focus restoration and reduced motion.
-- [ ] QM-026 Centralize review, exploration, practice and broadcast transitions. Keep frontend assets embedded and test cancellation on mode changes.
-- [ ] QM-028 Run native startup, Stockfish and browser checks in CI on supported platforms. Verify release archives and evaluate signing.
+- [x] QM-024 Support keyboard square selection, focus restoration and reduced motion.
+- [x] QM-026 Centralize review, exploration, practice and broadcast transitions. Keep frontend assets embedded and test cancellation on mode changes.
+- [ ] QM-028 Require successful native checks for all six archives before publication. Confirm a full workflow run before declaring 1.0 ready.
+
+### Beta 10 verification
+
+The native jobs in `.github/workflows/prerelease.yml` extract the release archive on each matching [GitHub runner](https://docs.github.com/en/actions/reference/runners/github-hosted-runners). They run the browser and engine suites and use `TestPackagedStartup` to check notices, version, engine readiness and a decoded annotated GIF. Locally set `QUIETMOVE_BINARY` to the extracted executable and `QUIETMOVE_VERSION` to its tag alongside the Beta 4 test variables. Linux ARM64 uses the system Stockfish package.
+
+Before stable release, manually check keyboard navigation with a screen reader, promotion, both orientations and reduced motion. Verify startup from a fresh download on each OS outside the CI environment.
+
+### Signing decision before stable release
+
+Beta downloads remain unsigned by a verified publisher. For stable distribution, use a protected release environment with a publisher identity. On macOS sign the binary with Developer ID and follow [Apple’s notarization process](https://developer.apple.com/documentation/security/notarizing-macos-software-before-distribution). On Windows use [SignTool](https://learn.microsoft.com/en-us/windows/win32/seccrypto/signtool) to sign, timestamp and verify the executable. For Linux publish a detached signature of the checksum manifest and a separately verifiable public key. Package signed binaries before generating final checksums and running native tests. No signing credentials are required for beta tests.

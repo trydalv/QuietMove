@@ -18,15 +18,14 @@ function spectator(){
  const tours=tournamentBrowser(display,pickerStatus)
  const live=liveAnalysis()
  let request,timer,game,draw,source,prior,returning=false
- let frozen=false,pending
+ let pending
  function thaw(){
-  frozen=false
+  boardMode.set('broadcast')
   pending=null
-  results.classList.remove('frozen')
   el('returnGame').textContent='Back to game'
  }
  function resume(){
-  if(!frozen)return false
+  if(!boardMode.frozen)return false
   const latest=pending
   thaw()
   if(latest)display(...latest)
@@ -36,8 +35,6 @@ function spectator(){
  }
  el('exploreLive').onclick=()=>{
   if(!source?.round||!source.pgn||game.Positions[+slider.value].terminal)return
-  frozen=true
-  results.classList.add('frozen')
   el('returnGame').textContent='Return to latest'
   el('explore').click()
  }
@@ -51,7 +48,7 @@ function spectator(){
   live.stop()
   game=null
   source=null
-  results.classList.remove('broadcast')
+  boardMode.set('review')
   setColumns(false)
   el('broadcastInfo').hidden=el('broadcastBar').hidden=true
   history.open=prior.history
@@ -74,7 +71,7 @@ function spectator(){
   el('status').textContent=saved.status
  }
  function browse(){
-  if(frozen)leaveVariation()
+  if(boardMode.frozen)leaveVariation()
   stopManual()
   returning=false
   pickerStatus.textContent=''
@@ -148,13 +145,13 @@ function spectator(){
  function display(next,label,tour=null){
   const key=tour?tour.round.ID+'/'+tour.id:label
   const first=!game||source.key!==key
-  if(frozen&&!first){
+  if(boardMode.frozen&&!first){
    pending=[next,label,tour]
    const count=next.Positions.length-game.Positions.length
    el('returnGame').textContent='Return to latest'+(count>0?' +'+count:' · updated')
    return
   }
-  if(frozen){thaw();leaveVariation()}
+  if(boardMode.frozen){thaw();leaveVariation()}
   const oldPosition=game?.Positions[+slider.value]
   if(tour)stopManual()
   if(!game){
@@ -163,7 +160,7 @@ function spectator(){
    leaveVariation()
    chartResize?.disconnect()
    results.hidden=false
-   results.classList.add('broadcast')
+   boardMode.set('broadcast')
    setColumns(true)
    el('input').hidden=el('edit').hidden=true
    el('study').classList.remove('expanded')
@@ -190,7 +187,7 @@ function spectator(){
    rows.replaceChildren()
    playerBars()
    draw=setupReplay(game.Positions.slice(),[],position,{pgn:()=>source.pgn,resume})
-   slider.oninput=()=>{if(!frozen)draw(+slider.value)}
+   slider.oninput=()=>{if(!boardMode.frozen)draw(+slider.value)}
    rows.onclick=e=>{
     const row=e.target.closest('tr')
     if(row){slider.value=row.sectionRowIndex;slider.oninput()}

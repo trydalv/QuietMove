@@ -1,7 +1,7 @@
 // Training reuses the variation board. The recorded move and evaluation
 // remain hidden until the player solves the position or asks for the answer.
 function setupPractice(positions,button,enter,exit,clear,replayChoice,resetChoice){
- const panel=el('practice'),choices=el('choices'),feedback=el('feedback')
+ const choices=el('choices'),feedback=el('feedback')
  const errors=positions.map((p,i)=>i).filter(i=>['Mistake','Blunder','Missed Win'].includes(positions[i].review?.label))
  let queue=[],step=0,outcomes=[],locked=false,finished=false
  const solved=()=>outcomes.filter(result=>result==='solved').length
@@ -28,9 +28,7 @@ function setupPractice(positions,button,enter,exit,clear,replayChoice,resetChoic
  el('train').onclick=()=>{
   exit()
   nextDue=null
-  panel.hidden=false
-  el('results').classList.add('trainingGame')
-  el('review').classList.add('training')
+  boardMode.set('practice')
   el('exercise').hidden=true
   choices.hidden=false
   choices.replaceChildren()
@@ -49,6 +47,7 @@ function setupPractice(positions,button,enter,exit,clear,replayChoice,resetChoic
     start()
    }))
   }
+  choices.querySelector('button')?.focus()
  }
  function count(){
   el('count').textContent='Position '+(step+1)+' of '+queue.length+' · '+solved()+' solved'
@@ -72,6 +71,7 @@ function setupPractice(positions,button,enter,exit,clear,replayChoice,resetChoic
   el('again').hidden=true
   el('advance').textContent=step+1===queue.length?'Skip and finish':'Skip'
   enter(queue[step]-1)
+  el('replay').focus({preventScroll:true})
  }
  function compare({p,lines,tactic,frame}){
   if(lastComparison?.p===p&&lastComparison.lines===lines)return
@@ -174,6 +174,7 @@ function setupPractice(positions,button,enter,exit,clear,replayChoice,resetChoic
   }
   if(step+1<queue.length){step++;start();return}
   locked=finished=true
+  boardMode.cancel()
   comparison.hidden=true
   clear()
   el('count').textContent='Practice complete'
@@ -219,11 +220,6 @@ function setupPractice(positions,button,enter,exit,clear,replayChoice,resetChoic
    (lines?' Stockfish replies with '+lines[0].san[0]+'.':' The position is drawn.')
   el('again').hidden=false
  }
- function close(){
-  panel.hidden=true
-  el('review').classList.remove('training')
-  el('results').classList.remove('trainingGame')
- }
  function error(text){
   if(finished)return
   feedback.textContent=text
@@ -238,5 +234,5 @@ function setupPractice(positions,button,enter,exit,clear,replayChoice,resetChoic
    enter(queue[step]-1,before().bestMove)
   }
  }
- return {get active(){return !panel.hidden},get locked(){return locked},render,close,error}
+ return {get active(){return boardMode.training},get locked(){return locked},render,error}
 }

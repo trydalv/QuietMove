@@ -2,8 +2,8 @@ let branchesPromise
 // The replay cursor stays at the selected PGN row. The variation has its
 // own timeline and an abortable search for the currently displayed node.
 function setupVariation({board,tiles,men,positions,frames,paint,place,values,orientSquare,current,restore,getPGN}){
- const panel=el('variation'),status=el('lineStatus'),promotion=el('promotion')
- let trail=[],index=0,base=0,request,waiting=false
+ const status=el('lineStatus'),promotion=el('promotion')
+ let trail=[],index=0,base=0,waiting=false,returnFocus
  let selected=-1,drag=null,queued=null
  const node=()=>trail[index]
  const practice=setupPractice(positions,button,enter,exit,clear,replayChoice,resetChoice)
@@ -38,6 +38,7 @@ function setupVariation({board,tiles,men,positions,frames,paint,place,values,ori
   return b
  }
  function enter(start,move){
+  if(!trail.length)returnFocus=document.activeElement
   resetChoice()
   const rewind=practice.active&&practice.locked&&index>0
   clear()
@@ -45,24 +46,25 @@ function setupVariation({board,tiles,men,positions,frames,paint,place,values,ori
   index=0
   const p=positions[base]
   trail=[{p:{...p},frame:frames[base],advantage:values[base]}]
-  el('review').classList.toggle('exploring',!practice.active)
-  panel.hidden=practice.active
+  if(!practice.active)boardMode.set(boardMode.live?'snapshot':'explore')
   el('origin').textContent=(base?'After '+p.after:'From the starting position')+
    (positions[base+1]?' · Game continued with '+positions[base+1].after:'')
   redraw()
   load(move,rewind)
+  if(!practice.active&&returnFocus?.tagName==='BUTTON')board.focus({preventScroll:true})
  }
  function exit(){
   resetChoice()
-  practice.close()
-  if(!trail.length)return
-  request?.abort()
+  if(!trail.length&&!practice.active)return
+  const focus=practice.active?el('train'):returnFocus
+  const hadTrail=trail.length>0
+  if(!boardMode.frozen)boardMode.set(boardMode.live?'broadcast':'review')
+  else boardMode.cancel()
   clear()
   trail=[]
   waiting=false
-  panel.hidden=true
-  el('review').classList.remove('exploring')
-  restore()
+  if(hadTrail)restore()
+  if(focus?.isConnected&&focus!==document.body&&!document.querySelector('dialog[open]'))focus.focus({preventScroll:true})
  }
  el('explore').onclick=()=>enter(current())
  el('showReply').onclick=()=>enter(current(),positions[current()].bestMove)
@@ -78,7 +80,7 @@ function setupVariation({board,tiles,men,positions,frames,paint,place,values,ori
  function seek(i){
   if(practice.active)return
   if(i<0||i>=trail.length)return
-  request?.abort()
+  boardMode.cancel()
   clear()
   waiting=false
   index=i
@@ -178,9 +180,7 @@ function setupVariation({board,tiles,men,positions,frames,paint,place,values,ori
   }
  }
  async function load(move,rewind=false,deep=false){
-  request?.abort()
-  const controller=new AbortController()
-  request=controller
+  const controller=boardMode.search()
   waiting=!!move
   if(practice.active&&move&&!practice.locked)el('feedback').textContent='Checking your move…'
   // Let the attempted move finish reversing before playing the solution.
@@ -234,9 +234,13 @@ function setupVariation({board,tiles,men,positions,frames,paint,place,values,ori
   }
  }
  function highlight(){
-  for(const t of tiles)t.classList.remove('picked','legal','take')
+  for(const t of tiles){
+   t.classList.remove('picked','legal','take')
+   t.setAttribute('aria-pressed','false')
+  }
   if(selected<0)return
   tile(selected).classList.add('picked')
+  tile(selected).setAttribute('aria-pressed','true')
   for(const move of position().legal||[]){
    if(squareIndex(move)!==selected)continue
    const to=squareIndex(move.slice(2))
@@ -318,6 +322,45 @@ function setupVariation({board,tiles,men,positions,frames,paint,place,values,ori
   layer.append(path)
  }
  board.oncontextmenu=e=>e.preventDefault()
+ board.onkeydown=e=>{
+  if(e.altKey||e.ctrlKey||e.metaKey||e.shiftKey||current()<0)return
+  const at=tiles.indexOf(e.target)
+  const activate=e.key==='Enter'||e.key===' '
+  if(at<0&&!activate)return
+  if(!activate&&!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Escape'].includes(e.key))return
+  e.preventDefault()
+  e.stopPropagation()
+  if(at<0){
+   tile(position().fen.split(' ')[1]==='w'?52:12).focus({preventScroll:true})
+   return
+  }
+  if(e.key==='Escape'){
+   clear()
+   board.focus({preventScroll:true})
+   return
+  }
+  if(!activate){
+   const x=at%8,y=Math.floor(at/8)
+   const dx=Number(e.key==='ArrowRight')-Number(e.key==='ArrowLeft')
+   const dy=Number(e.key==='ArrowDown')-Number(e.key==='ArrowUp')
+   if(x+dx>=0&&x+dx<8&&y+dy>=0&&y+dy<8)tiles[at+dx+8*dy].focus({preventScroll:true})
+   return
+  }
+  if(e.repeat||drag||waiting||position().terminal)return
+  const announce=text=>el('boardAnnouncement').textContent=text
+  if(boardMode.live&&!trail.length){announce('Choose Explore position to play moves on a tournament board.');return}
+  if(practice.active&&(!trail.length||index||practice.locked))return
+  const sq=orientSquare(at)
+  if(ours(sq)){
+   if(!trail.length)enter(current())
+   selected=selected===sq?-1:sq
+   queued=null
+   highlight()
+   announce(selected<0?'Selection cleared':name(sq)+' selected. Choose a destination.')
+  }else if(selected<0)announce('Select a piece belonging to the side to move.')
+  else if(position().legal&&!tiles[at].matches('.legal,.take'))announce('Illegal destination. Choose another square.')
+  else{announce('Moving to '+name(sq));drop(sq)}
+ }
  board.onpointerdown=e=>{
   if(practice.active&&(!trail.length||index||practice.locked))return
   if(!e.isPrimary||drag||waiting||![0,2].includes(e.button))return
@@ -326,7 +369,7 @@ function setupVariation({board,tiles,men,positions,frames,paint,place,values,ori
   board.setPointerCapture(e.pointerId)
   if(e.button===2){drag={from,mark:true};return}
   marks.replaceChildren()
-  if(el('results').classList.contains('broadcast')&&!trail.length)return
+  if(boardMode.live&&!trail.length)return
   if(position().terminal)return
   if(!ours(from)){drop(from);return}
   if(!trail.length)enter(current())

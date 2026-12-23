@@ -119,6 +119,10 @@ function setupReplay(positions,values,livePosition,broadcast) {
   return node
  }
  const tiles=Array.from({length:64},()=>add(''))
+ for(const tile of tiles){
+  tile.tabIndex=-1
+  tile.setAttribute('role','button')
+ }
  const men=frames[0].board.map(()=>add('man'))
  const badge=add('marker')
  const symbol=document.createElement('span')
@@ -180,6 +184,10 @@ function setupReplay(positions,values,livePosition,broadcast) {
    const sq=flipped?63-i:i
    const shade=(Math.floor(sq/8)+sq)%2
    tile.className='tile'+(shade+(sq===from||sq===to?2:0))
+   const piece=state[sq]?.kind
+   const kind={p:'pawn',r:'rook',n:'knight',b:'bishop',q:'queen',k:'king'}[piece?.toLowerCase()]
+   const square='abcdefgh'[sq%8]+(8-Math.floor(sq/8))
+   tile.setAttribute('aria-label',square+', '+(piece?(piece===piece.toUpperCase()?'White ':'Black ')+kind:'empty'))
   })
   men.forEach(node=>node.style.opacity=0)
   state.forEach(({kind,id},sq)=>{

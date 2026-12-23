@@ -1,4 +1,31 @@
 const el=id=>document.getElementById(id)
+// The broadcast subscription outlives a snapshot. Only position searches
+// belong to the active board mode and are cancelled on every transition.
+const boardMode=(()=>{
+ let mode='review',search
+ function cancel(){search?.abort();search=null}
+ function set(next){
+  cancel()
+  mode=next
+  const live=next==='broadcast'||next==='snapshot'
+  const exploring=next==='explore'||next==='snapshot'
+  const training=next==='practice'
+  el('results').classList.toggle('broadcast',live)
+  el('results').classList.toggle('frozen',next==='snapshot')
+  el('results').classList.toggle('trainingGame',training)
+  el('review').classList.toggle('training',training)
+  el('review').classList.toggle('exploring',exploring)
+  el('practice').hidden=!training
+  el('variation').hidden=!exploring
+ }
+ return {
+  set,cancel,
+  get live(){return mode==='broadcast'||mode==='snapshot'},
+  get frozen(){return mode==='snapshot'},
+  get training(){return mode==='practice'},
+  search(){cancel();search=new AbortController();return search}
+ }
+})()
 /* replay code */
 /* study notes */
 /* variation code */
@@ -25,6 +52,7 @@ function setEditor(open){
  el('edit').setAttribute('aria-expanded',open)
 }
 el('edit').onclick=()=>{
+ if(el('input').hidden)leaveVariation()
  setEditor(el('input').hidden)
  if(!el('input').hidden)el('pgn').select()
 }
@@ -52,7 +80,7 @@ function replacePGN(pgn,recoverable=false){
  return true
 }
 el('home').onclick=()=>{
- if(el('results').classList.contains('broadcast'))el('stopFeed').click()
+ if(boardMode.live)el('stopFeed').click()
  if(!el('results').hidden)leaveVariation()
  setEditor(el('results').hidden)
  el('export').open=false

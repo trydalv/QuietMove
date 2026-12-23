@@ -133,7 +133,7 @@ try{if(localStorage.getItem('studioDark')==='false')document.documentElement.cla
 <div id="surface">
 <div id="meter" role="img" aria-label="Evaluation"><div></div></div>
 <div id="ranks" aria-hidden="true"></div>
-<div id="replay" role="group" tabindex="0" aria-label="Analysis board"></div>
+<div id="replay" role="group" tabindex="0" aria-label="Analysis board" aria-describedby="boardKeys"></div>
 <div id="files" aria-hidden="true"></div>
 </div>
 <div id="transport">
@@ -143,7 +143,9 @@ try{if(localStorage.getItem('studioDark')==='false')document.documentElement.cla
 <output id="current"></output>
 <button id="next" aria-label="Next move" title="Next (→)">→</button>
 <button id="last" aria-label="Final position" title="End (End)">⇥</button>
-</div></div>
+</div>
+<small id="boardKeys">Enter to browse squares · Arrows to move · Enter to select · Esc to cancel</small>
+<span id="boardAnnouncement" role="status"></span></div>
 <div id="review">
 <section id="broadcastInfo" hidden>
 <div class="row"><strong id="liveStatus" role="status"></strong><button id="catchUp">Latest</button><button id="exploreLive" hidden>Explore position</button></div>

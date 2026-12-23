@@ -55,11 +55,43 @@ async function reviewChecks(){
  await el('runLive').onclick()
  check(frames===1,'graph redraws not batched: '+frames)
  window.requestAnimationFrame=raf
+ let releaseLine,activeSearch
+ const delayed=new Promise(resolve=>releaseLine=resolve)
+ updates=async function*(path,data,signal){
+  payload=data
+  activeSearch=signal
+  if(!data.moves.length)yield {...broadcast.Positions[1],legal:['e7e5']}
+  await delayed
+  yield {lines:[{unit:'cp',value:500,depth:22,san:['e5']}],advantage:.9}
+ }
+ el('exploreLive').focus()
  el('exploreLive').click()
+ await new Promise(resolve=>setTimeout(resolve,0))
  check(payload?.pgn===tour.pgn&&payload.ply===1,'wrong exploration source')
+ const key=key=>document.activeElement.dispatchEvent(new KeyboardEvent('keydown',{key,bubbles:true,cancelable:true}))
+ check(document.activeElement===el('replay'),'explore did not focus board')
+ key('Enter')
+ check(document.activeElement.getAttribute('aria-label')==='e7, Black pawn','wrong starting square')
+ key('Enter')
+ key('ArrowDown')
+ key('ArrowDown')
+ key('Enter')
+ check(payload.moves.join()==='e7e5','keyboard move failed')
  display({...broadcast,Positions:[...broadcast.Positions,{fen:'rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq e6 0 2',after:'1... e5',played:'e7e5'}]},'Live',{...tour,pgn:'1. e4 e5 *',analysisID:'two'})
  check(el('cursor').max==='1'&&el('returnGame').textContent.includes('+1'),'snapshot moved')
  el('returnGame').click()
+ check(activeSearch.aborted&&document.activeElement===el('exploreLive'),'snapshot search or focus leaked')
+ releaseLine()
+ await new Promise(resolve=>setTimeout(resolve,0))
+ check(!el('lines').textContent.includes('+5.00'),'late engine result was displayed')
+ el('flip').click()
+ el('replay').focus()
+ key('Enter')
+ key('ArrowDown')
+ check(document.activeElement.getAttribute('aria-label').startsWith('e3,'),'flipped keyboard direction')
+ key('Escape')
+ check(document.activeElement===el('replay'),'escape did not restore board focus')
+ el('flip').click()
  check(el('cursor').value==='2'&&el('pgn').value==='1. d4 d5','failed to return to latest')
  el('stopFeed').click()
 

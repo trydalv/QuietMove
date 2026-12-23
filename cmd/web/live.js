@@ -58,7 +58,7 @@ function liveAnalysis(){
  }
  function seek(i){
   current=i
-  if(!id||results.classList.contains('frozen'))return
+  if(!id||boardMode.frozen)return
   const active=enabled(),score=get(i),pick=scores[i]
   const grade=active&&el('liveGrades').checked?grades[i]:null
   draw.annotate(i,grade,active&&el('liveArrow').checked&&!game.Positions[i].terminal?pick?.bestMove:null)
