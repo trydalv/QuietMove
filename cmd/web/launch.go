@@ -118,10 +118,10 @@ func listenLocal(port int, auto bool) (net.Listener, string, error) {
 	return nil, "", err
 }
 
-// The bundled logo also identifies older versions without a status endpoint.
+// Check the page title and icon URL shared by older builds, not the artwork.
 func isQuietMove(url string) bool {
 	client := http.Client{Timeout: time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
-	resp, err := client.Get(url + "/quiet-move.svg")
+	resp, err := client.Get(url + "/")
 	if err != nil {
 		return false
 	}
@@ -129,9 +129,9 @@ func isQuietMove(url string) bool {
 	if resp.StatusCode != http.StatusOK {
 		return false
 	}
-	b, err := io.ReadAll(io.LimitReader(resp.Body, int64(len(logo)*2)))
-	normalize := func(svg []byte) []byte { return bytes.TrimSpace(bytes.ReplaceAll(svg, []byte("\r\n"), []byte("\n"))) }
-	return err == nil && bytes.Equal(normalize(b), normalize(logo))
+	b, err := io.ReadAll(io.LimitReader(resp.Body, 1024))
+	return err == nil && bytes.Contains(b, []byte("<title>Quiet Move · Game analysis</title>")) &&
+		bytes.Contains(b, []byte(`href="/quiet-move.svg"`))
 }
 
 func openURL(url string) error {

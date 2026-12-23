@@ -99,14 +99,19 @@ func main() {
 	var sums strings.Builder
 	for _, platform := range []string{"windows", "darwin", "linux"} {
 		for _, arch := range []string{"amd64", "arm64"} {
-			binary, ext, osName := "QuietMove", ".tar.gz", platform
+			binary, ext := "QuietMove", ".tar.gz"
 			if platform == "windows" {
 				binary, ext = "QuietMove.exe", ".zip"
 			}
-			if platform == "darwin" {
-				osName = "macOS"
+			hardware := map[string]string{
+				"darwin/arm64":  "Mac-Apple-Silicon-M-Series",
+				"darwin/amd64":  "Mac-Intel",
+				"windows/amd64": "Windows-Intel-AMD-x64",
+				"windows/arm64": "Windows-ARM64-Snapdragon",
+				"linux/amd64":   "Linux-Intel-AMD-x64",
+				"linux/arm64":   "Linux-ARM64",
 			}
-			name := "QuietMove-" + version + "-" + osName + "-" + arch + ext
+			name := "QuietMove-" + hardware[platform+"/"+arch] + "-" + version + ext
 			fmt.Println(name)
 			exe := filepath.Join(tmp, binary)
 			cmd := exec.Command("go", "build", "-trimpath", "-buildvcs=false", "-ldflags", "-s -w -X main.version="+version, "-o", exe, "./cmd/web")

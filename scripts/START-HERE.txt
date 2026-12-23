@@ -1,6 +1,23 @@
 Quiet Move | Local chess analysis and GIF export
 
-Extract the archive. No Go installation is needed.
+## Which download do I need?
+
+| Your computer | Choose the file containing |
+| --- | --- |
+| **Mac with an Apple M chip** (including Pro, Max and Ultra) | **Mac-Apple-Silicon-M-Series** |
+| Mac with an Intel processor | Mac-Intel |
+| Windows with an Intel or AMD processor | Windows-Intel-AMD-x64 |
+| Windows on ARM, including Snapdragon | Windows-ARM64-Snapdragon |
+| Linux on Intel or AMD (x86_64) | Linux-Intel-AMD-x64 |
+| Linux on ARM (aarch64) | Linux-ARM64 |
+
+On a Mac, open the Apple menu and choose **About This Mac**. Look for
+**Chip** (Apple silicon) or **Processor** (Intel). On Windows, look for
+**System type** in Settings > System > About. On Linux, run `uname -m`.
+
+## Start Quiet Move
+
+Extract the matching archive. Skip the source code downloads. No Go installation is needed.
 
 Windows: open QuietMove.exe.
 macOS and Linux: open a terminal in the extracted folder and run ./QuietMove

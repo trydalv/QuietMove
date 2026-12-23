@@ -26,7 +26,7 @@ jobs:
           sha256sum -c SHA256SUMS.txt
           mkdir ../../downloads
           cp *.zip *.tar.gz SHA256SUMS.txt ../../downloads/
-          tar -xzf QuietMove-*-linux-amd64.tar.gz
+          tar -xzf "QuietMove-Linux-Intel-AMD-x64-$version.tar.gz"
           ./QuietMove -open=false -setup=false -port 18080 &
           pid=$!
           trap 'kill "$pid"' EXIT

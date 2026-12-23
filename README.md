@@ -4,13 +4,20 @@ Review a PGN game move by move with local Stockfish analysis. Optionally export 
 
 ## Download Quiet Move
 
-Get the [standalone beta](https://github.com/trydalv/QuietMove/releases/tag/v0.1.0-beta.2) and extract the archive for your computer. No Go installation is needed.
+Get the [standalone beta](https://github.com/trydalv/QuietMove/releases/tag/v0.1.0-beta.3) and extract the archive for your computer. No Go installation is needed.
 
-| System | Choose | Launch |
-| --- | --- | --- |
-| Windows | `windows-amd64.zip` for Intel or AMD, `windows-arm64.zip` for ARM | Open `QuietMove.exe` |
-| macOS | `macOS-arm64.tar.gz` for Apple silicon, `macOS-amd64.tar.gz` for Intel | Run `./QuietMove` in the extracted folder |
-| Linux | `linux-amd64.tar.gz` or `linux-arm64.tar.gz` | Run `./QuietMove` in the extracted folder |
+| Your computer | Download beta.3 |
+| --- | --- |
+| **Mac with an Apple M chip** (including Pro, Max and Ultra) | [Mac · Apple silicon](https://github.com/trydalv/QuietMove/releases/download/v0.1.0-beta.3/QuietMove-Mac-Apple-Silicon-M-Series-v0.1.0-beta.3.tar.gz) |
+| Mac with an Intel processor | [Mac · Intel](https://github.com/trydalv/QuietMove/releases/download/v0.1.0-beta.3/QuietMove-Mac-Intel-v0.1.0-beta.3.tar.gz) |
+| Windows with Intel or AMD | [Windows · Intel or AMD](https://github.com/trydalv/QuietMove/releases/download/v0.1.0-beta.3/QuietMove-Windows-Intel-AMD-x64-v0.1.0-beta.3.zip) |
+| Windows on ARM, including Snapdragon | [Windows · ARM64](https://github.com/trydalv/QuietMove/releases/download/v0.1.0-beta.3/QuietMove-Windows-ARM64-Snapdragon-v0.1.0-beta.3.zip) |
+| Linux x86_64 | [Linux · Intel or AMD](https://github.com/trydalv/QuietMove/releases/download/v0.1.0-beta.3/QuietMove-Linux-Intel-AMD-x64-v0.1.0-beta.3.tar.gz) |
+| Linux aarch64 | [Linux · ARM64](https://github.com/trydalv/QuietMove/releases/download/v0.1.0-beta.3/QuietMove-Linux-ARM64-v0.1.0-beta.3.tar.gz) |
+
+On a Mac, check [Apple menu → About This Mac](https://support.apple.com/en-us/116943). If **Chip** starts with Apple M, choose **Mac · Apple silicon**. If **Processor** says Intel, choose **Mac · Intel**. On Windows, check **Settings → System → About → System type**. On Linux, run `uname -m`.
+
+Extract the archive. On Windows, open `QuietMove.exe`. On macOS or Linux, run `./QuietMove` in the extracted folder. Click the Quiet Move logo or name to return to the game review.
 
 These beta binaries are unsigned. The launcher opens your browser after checking Stockfish. Keep the terminal open and press Ctrl+C to stop. Launching again reopens the running app. If another program occupies port 8080, Quiet Move tries ports 8081 through 8089. The browser library is specific to the browser and port.
 
@@ -35,7 +42,7 @@ For an animation, open **Export as GIF** at the bottom of the page and choose **
 
 Setup downloads the official [Stockfish 18 release](https://github.com/official-stockfish/Stockfish/releases/tag/sf_18) on Windows and macOS (x64 or ARM64) and Linux x64, verifies the archive checksum and reuses the executable on later runs. On other platforms skip setup and supply a compatible engine with `go run ./cmd/web -engine /absolute/path/to/stockfish`. GIF creation works without Stockfish.
 
-To build the six archives locally, run `go run scripts/release.go v0.1.0-beta.2`. Packages and SHA-256 checksums appear in `dist/v0.1.0-beta.2/`. Updating `scripts/prerelease-version.txt` on main triggers the beta publishing workflow.
+To build the six archives locally, run `go run scripts/release.go v0.1.0-beta.3`. Packages and SHA-256 checksums appear in `dist/v0.1.0-beta.3/`. Updating `scripts/prerelease-version.txt` on main triggers the beta publishing workflow.
 
 The server listens only on this computer. It accepts one job at a time and allows three minutes plus one second per position. Balanced analysis uses two threads, 64 MiB hash and 200 ms per position. Selected positions get a second 600 ms search with two candidate moves. The extra results are saved separately alongside the original analysis. Reports include engine metadata and positions in `cache/<hash>/analysis.json`. Changing GIF options reuses the same analysis. Reports persist locally until you remove them. To restart, run just the web command. Use `-port 8081` for a different port.
 

@@ -41,7 +41,7 @@ func TestAvoidOtherServer(t *testing.T) {
 func TestIgnoreRedirect(t *testing.T) {
 	app := httptest.NewServer(handler(nil))
 	defer app.Close()
-	other := httptest.NewServer(http.RedirectHandler(app.URL+"/quiet-move.svg", http.StatusFound))
+	other := httptest.NewServer(http.RedirectHandler(app.URL+"/", http.StatusFound))
 	defer other.Close()
 	if isQuietMove(other.URL) {
 		t.Fatal("followed a redirect")

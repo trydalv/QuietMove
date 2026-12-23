@@ -34,6 +34,13 @@ function hint(){
  el('hint').textContent=el('pgn').value.trim()?'Choose Create GIF to preview your game.':'Paste a PGN or load the sample game.'
 }
 let lastReview=null,stopWatching=()=>{}
+el('home').onclick=()=>{
+ if(el('results').classList.contains('broadcast'))el('stopFeed').click()
+ if(!el('results').hidden)leaveVariation()
+ setEditor(el('results').hidden)
+ el('export').open=false
+ window.scrollTo(0,0)
+}
 function reset(){
  stopWatching()
  lastReview=null
