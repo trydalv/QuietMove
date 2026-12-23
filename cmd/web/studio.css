@@ -33,7 +33,6 @@
 .dark .actions button,.dark #edit,.dark #recapTools button{background:#337258}
 *{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:15px/1.5 system-ui,sans-serif}
 main,header{width:min(1180px,92%);margin:auto}header{display:flex;align-items:center;gap:10px;padding:14px 0;border-bottom:1px solid var(--border);font-weight:700;font-size:19px}
-header b{background:#214f40;color:white;font:28px/40px Georgia;text-align:center;border-radius:10px;width:40px}
 small{margin-left:auto;font-size:13px;color:var(--muted);font-weight:500}small:before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:#508264;margin-right:8px}
 main{display:grid;grid-template-columns:minmax(0,1fr);gap:20px;padding:20px 0 60px}section{min-width:0}
 .setup,.exportGrid{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:24px}

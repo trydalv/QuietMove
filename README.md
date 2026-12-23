@@ -1,4 +1,4 @@
-# Quiet Move
+# <img src="cmd/web/quiet-move.svg" width="42" alt=""> Quiet Move
 
 Review a PGN game move by move with local Stockfish analysis. Optionally export a looping GIF with highlighted moves, player names and the final result.
 
@@ -140,7 +140,7 @@ From this directory with Go 1.21 or newer, run the included Opera Game.
 go run ./cmd/chessgif
 ```
 
-Open [temp/output.gif](temp/output.gif). The default animation has 34 frames at one second each. The original `test.pgn` is preserved as an invalid example. Its move `6. Bxc4` is illegal after `4... Nxb5`.
+Open `temp/output.gif`. The default animation has 34 frames at one second each.
 
 To use your own game and show two half-moves per second, run
 

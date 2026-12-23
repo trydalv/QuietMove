@@ -11,6 +11,16 @@ import (
 	"github.com/notnil/chess"
 )
 
+func TestIllegalBishopCapture(t *testing.T) {
+	const pgn = "1. e4 e5 2. Nf3 Nc6 3. Bb5 Nd4 4. d3 Nxb5 5. c3 a6"
+	if _, err := Positions(pgn + " *"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Positions(pgn + " 6. Bxc4 *"); err == nil {
+		t.Fatal("accepted a capture by a bishop already taken on b5")
+	}
+}
+
 func TestSample(t *testing.T) {
 	src, err := os.Open("sample.pgn")
 	if err != nil {

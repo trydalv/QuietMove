@@ -23,6 +23,9 @@ import (
 //go:embed index.html
 var page []byte
 
+//go:embed quiet-move.svg
+var logo []byte
+
 //go:embed replay.js
 var replayJS []byte
 
@@ -106,7 +109,7 @@ func main() {
 	}
 	addr := fmt.Sprintf("127.0.0.1:%d", *port)
 	server := http.Server{Addr: addr, Handler: handler(engine), ReadTimeout: 10 * time.Second, ReadHeaderTimeout: 5 * time.Second, IdleTimeout: 60 * time.Second}
-	log.Println("Open http://" + addr)
+	log.Println("Quiet Move is running at http://" + addr)
 	log.Fatal(server.ListenAndServe())
 }
 
@@ -121,6 +124,10 @@ func handler(engine *analysis.Analyzer) http.Handler {
 		w.Header().Set("Cache-Control", "no-store")
 		w.Header().Set("X-Content-Type-Options", "nosniff")
 		switch r.URL.Path {
+		case "/quiet-move.svg":
+			w.Header().Set("Content-Type", "image/svg+xml")
+			w.Write(logo)
+			return
 		case "/branches":
 			w.Header().Set("Content-Type", "application/json")
 			w.Write(branches)
@@ -286,7 +293,7 @@ func handler(engine *analysis.Analyzer) http.Handler {
 				return
 			}
 			w.Header().Set("Content-Type", "image/png")
-			w.Header().Set("Content-Disposition", `attachment; filename="game-summary.png"`)
+			w.Header().Set("Content-Disposition", `attachment; filename="quiet-move-summary.png"`)
 			w.Write(buf.Bytes())
 			return
 		}

@@ -141,7 +141,7 @@ func (s *publicSource) round(w http.ResponseWriter, r *http.Request, id string, 
 		client.Timeout = 0
 		req, _ := http.NewRequestWithContext(ctx, "GET", "https://lichess.org/api/stream/"+path, nil)
 		req.Header.Set("Accept", "application/x-chess-pgn")
-		req.Header.Set("User-Agent", "ChessStudio/1.0 (local chess viewer)")
+		req.Header.Set("User-Agent", "QuietMove/1.0 (local chess viewer)")
 		timer := time.AfterFunc(20*time.Second, cancel)
 		res, err := client.Do(req)
 		timer.Stop()

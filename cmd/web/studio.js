@@ -369,7 +369,7 @@ async function run(action){
   if(!res.ok)throw Error(await res.text())
   const a=document.createElement('a')
   a.href=URL.createObjectURL(await res.blob())
-  a.download=type==='graph'?'evaluation.png':'game-summary.png'
+  a.download=type==='graph'?'quiet-move-evaluation.png':'quiet-move-summary.png'
   a.click()
   setTimeout(()=>URL.revokeObjectURL(a.href),30000)
   el('recapStatus').textContent='PNG ready'

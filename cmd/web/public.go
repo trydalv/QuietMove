@@ -52,7 +52,7 @@ func (s *publicSource) get(ctx context.Context, url, accept string) ([]byte, err
 	if err != nil {
 		return nil, err
 	}
-	req.Header.Set("User-Agent", "ChessStudio/1.0 (local chess viewer)")
+	req.Header.Set("User-Agent", "QuietMove/1.0 (local chess viewer)")
 	if time.Now().Before(s.retry[req.URL.Host]) {
 		return nil, errors.New("Provider rate limit. Wait one minute before trying again.")
 	}
