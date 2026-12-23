@@ -3,12 +3,15 @@ package main
 import (
 	"bytes"
 	"context"
+	"debug/buildinfo"
 	"encoding/json"
 	"image/gif"
+	"io"
 	"net/http"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -24,6 +27,17 @@ func TestPackagedStartup(t *testing.T) {
 	engine := os.Getenv("STOCKFISH_TEST")
 	if version == "" || engine == "" {
 		t.Fatal("expected QUIETMOVE_VERSION and STOCKFISH_TEST")
+	}
+	build, err := buildinfo.ReadFile(binary)
+	if err != nil {
+		t.Fatal(err)
+	}
+	settings := map[string]string{}
+	for _, s := range build.Settings {
+		settings[s.Key] = s.Value
+	}
+	if settings["GOARCH"] != runtime.GOARCH || settings["GOOS"] != runtime.GOOS {
+		t.Fatalf("package targets %s/%s, test runs on %s/%s", settings["GOOS"], settings["GOARCH"], runtime.GOOS, runtime.GOARCH)
 	}
 	for _, name := range []string{"NOTICES.txt", "START-HERE.txt"} {
 		if info, err := os.Stat(filepath.Join(filepath.Dir(binary), name)); err != nil || info.Size() == 0 {
@@ -66,6 +80,17 @@ func TestPackagedStartup(t *testing.T) {
 			}
 		}
 		time.Sleep(150 * time.Millisecond)
+	}
+	for path, marker := range map[string]string{"/": "function setupReplay(", "/quiet-move.svg": "<svg", "/sample": "Opera Game", "/branches": "e2e4"} {
+		res, err := client.Get(base + path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		content, err := io.ReadAll(res.Body)
+		res.Body.Close()
+		if err != nil || res.StatusCode != 200 || !bytes.Contains(content, []byte(marker)) {
+			t.Fatalf("embedded resource %s: %s, %v", path, res.Status, err)
+		}
 	}
 	res, err := client.Post(base+"/gif", "application/json", strings.NewReader(`{"pgn":"1.e4 e5","size":160,"delay":400,"annotations":{"score":true}}`))
 	if err != nil {

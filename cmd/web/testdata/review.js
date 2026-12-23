@@ -196,6 +196,6 @@ async function reviewChecks(){
 function finishChecks(result){
  document.body=document.createElement('body')
  document.body.textContent=result
- realFetch('/done')
+ realFetch('/done',{method:'POST',body:result})
 }
 reviewChecks().then(()=>finishChecks('PASS'),err=>finishChecks(err.stack))

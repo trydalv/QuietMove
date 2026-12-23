@@ -1,5 +1,5 @@
 {
-  "inputPath": "sample.pgn",
+  "inputPath": "examples/sample.pgn",
   "outputPath": "temp/output.gif",
   "boardSize": 800,
   "frameDuration": 1000,

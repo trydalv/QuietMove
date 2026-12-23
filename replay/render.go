@@ -1,5 +1,5 @@
-// Package chessgif renders a single PGN game as a looping GIF.
-package chessgif
+// Package replay renders a single PGN game as a looping GIF.
+package replay
 
 import (
 	"chessgif/analysis"

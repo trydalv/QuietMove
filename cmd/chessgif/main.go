@@ -27,7 +27,10 @@ func main() {
 }
 
 func run() error {
-	c := config{InputPath: "sample.pgn", OutputPath: "temp/output.gif", Options: chessgif.DefaultOptions()}
+	c := config{OutputPath: "temp/output.gif", Options: chessgif.DefaultOptions()}
+	if _, err := os.Stat("sample.pgn"); err == nil {
+		c.InputPath = "sample.pgn"
+	}
 	data, err := os.ReadFile("config.json")
 	if err == nil {
 		if err = json.Unmarshal(data, &c); err != nil {
@@ -58,9 +61,12 @@ func run() error {
 	if !strings.EqualFold(filepath.Ext(c.OutputPath), ".gif") {
 		return fmt.Errorf("output must end in .gif")
 	}
-	pgn, err := os.ReadFile(c.InputPath)
-	if err != nil {
-		return err
+	pgn := []byte(chessgif.SamplePGN)
+	if c.InputPath != "" {
+		pgn, err = os.ReadFile(c.InputPath)
+		if err != nil {
+			return err
+		}
 	}
 	var report analysis.Report
 	if c.Timing.NeedsAnalysis() {

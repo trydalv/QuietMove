@@ -34,5 +34,7 @@ versions with Ctrl+C before upgrading. Quiet Move remembers its first
 available port from 8080 through 8089. Use the same browser and port
 to keep seeing your saved library.
 
-These beta builds are unsigned. Only use downloads you trust.
+These builds are not publisher-signed or notarized. Compare the archive's
+SHA-256 checksum with SHA256SUMS.txt on the same release before opening it.
+Your operating system may show a warning or block an unsigned download.
 https://github.com/trydalv/QuietMove/releases

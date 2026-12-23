@@ -16,11 +16,7 @@ func TestOperaGameReview(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	data, err := os.ReadFile("sample.pgn")
-	if err != nil {
-		t.Fatal(err)
-	}
-	positions, err := Positions(string(data))
+	positions, err := Positions(SamplePGN)
 	if err != nil {
 		t.Fatal(err)
 	}

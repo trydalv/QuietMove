@@ -1,4 +1,4 @@
-package chessgif
+package replay
 
 import (
 	"fmt"

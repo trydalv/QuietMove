@@ -1,6 +1,6 @@
 //go:build ignore
 
-// Run from the project root with go run scripts/release.go v0.1.0-beta.1.
+// Run from the project root with go run scripts/release.go v1.0.0.
 package main
 
 import (

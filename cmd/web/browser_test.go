@@ -4,11 +4,11 @@ import (
 	"bytes"
 	"context"
 	_ "embed"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"os/exec"
-	"strings"
 	"testing"
 	"time"
 )
@@ -32,7 +32,8 @@ func TestReviewBrowser(t *testing.T) {
 	}
 	page = append(page[:start:start], reviewChecks...)
 	page = append(page, "</script><img src='/hold'></html>"...)
-	done := make(chan struct{}, 1)
+	done := make(chan struct{})
+	result := make(chan string, 1)
 	app := handler(nil)
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
@@ -44,7 +45,17 @@ func TestReviewBrowser(t *testing.T) {
 			}
 			return
 		case "/done":
-			done <- struct{}{}
+			body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, 8192))
+			if err != nil || r.Method != "POST" {
+				http.Error(w, "expected test result", 400)
+				return
+			}
+			select {
+			case result <- string(body):
+				close(done)
+			default:
+				http.Error(w, "duplicate test result", 409)
+			}
 			return
 		case "/":
 		default:
@@ -60,18 +71,20 @@ func TestReviewBrowser(t *testing.T) {
 	cmd := exec.CommandContext(ctx, browser, "--headless", "--no-first-run", "--no-default-browser-check",
 		"--force-prefers-reduced-motion", "--user-data-dir="+t.TempDir(), "--dump-dom", server.URL)
 	cmd.WaitDelay = 3 * time.Second
-	out, err := cmd.Output()
+	var diagnostics bytes.Buffer
+	cmd.Stderr = &diagnostics
+	err = cmd.Run()
 	if err != nil {
-		if exit, ok := err.(*exec.ExitError); ok {
-			t.Fatalf("browser: %v (%v): %.800s", err, ctx.Err(), exit.Stderr)
-		}
-		t.Fatal(err)
+		t.Fatalf("browser: %v (%v): %.800s", err, ctx.Err(), diagnostics.String())
 	}
-	if !bytes.Contains(out, []byte("<body>PASS</body>")) {
-		body := string(out)
-		if _, tail, found := strings.Cut(body, "<body"); found {
-			body = tail
+	// Some Windows launchers detach before the browser completes. Use the
+	// test page's response rather than relying on inherited stdout.
+	select {
+	case body := <-result:
+		if body != "PASS" {
+			t.Fatalf("browser checks failed: %.800s", body)
 		}
-		t.Fatalf("browser checks failed: %.600s", body)
+	case <-ctx.Done():
+		t.Fatalf("no browser result: %.800s", diagnostics.String())
 	}
 }

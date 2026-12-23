@@ -18,47 +18,47 @@ import (
 	"time"
 )
 
-//go:embed index.html
+//go:embed ui/index.html
 var page []byte
 
-//go:embed quiet-move.svg
+//go:embed ui/quiet-move.svg
 var logo []byte
 
-//go:embed replay.js
+//go:embed ui/replay.js
 var replayJS []byte
 
-//go:embed variation.js
+//go:embed ui/variation.js
 var variationJS []byte
 
-//go:embed practice.js
+//go:embed ui/practice.js
 var practiceJS []byte
 
-//go:embed studio.js
+//go:embed ui/studio.js
 var studioJS []byte
 
-//go:embed notes.js
+//go:embed ui/notes.js
 var notesJS []byte
 
-//go:embed library.js
+//go:embed ui/library.js
 var libraryJS []byte
 
-//go:embed public.js
+//go:embed ui/public.js
 var publicJS []byte
 
-//go:embed tournaments.js
+//go:embed ui/tournaments.js
 var tournamentJS []byte
 
-//go:embed live.js
+//go:embed ui/live.js
 var liveJS []byte
 
-//go:embed openings.json
+//go:embed book/openings.json
 var openings []byte
 
-//go:generate go run bookgen.go
-//go:embed branches.json
+//go:generate go run book/bookgen.go
+//go:embed book/branches.json
 var branches []byte
 
-//go:embed studio.css
+//go:embed ui/studio.css
 var studioCSS []byte
 
 func studioPage() ([]byte, error) {

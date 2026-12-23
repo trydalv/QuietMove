@@ -1,4 +1,4 @@
-package chessgif
+package replay
 
 import (
 	"bytes"
@@ -22,7 +22,7 @@ func TestIllegalBishopCapture(t *testing.T) {
 }
 
 func TestSample(t *testing.T) {
-	src, err := os.Open("sample.pgn")
+	src, err := os.Open("../examples/sample.pgn")
 	if err != nil {
 		t.Fatal(err)
 	}

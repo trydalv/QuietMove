@@ -77,8 +77,8 @@ func main() {
 	}
 	out, err := json.Marshal(index)
 	check(err)
-	check(os.WriteFile("branches.json", out, 0644))
+	check(os.WriteFile("book/branches.json", out, 0644))
 	out, err = json.Marshal(names)
 	check(err)
-	check(os.WriteFile("openings.json", out, 0644))
+	check(os.WriteFile("book/openings.json", out, 0644))
 }
