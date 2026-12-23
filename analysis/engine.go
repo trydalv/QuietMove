@@ -48,6 +48,8 @@ func score(fields []string, black bool) (Score, bool) {
 	var s Score
 	for i, key := range fields {
 		switch key {
+		case "lowerbound", "upperbound":
+			return Score{}, false
 		case "depth", "score", "wdl":
 		default:
 			continue
@@ -162,19 +164,24 @@ func searchPosition(u uciSession, millis int, history string, pos Position, comp
 	default:
 		var pair Comparison
 		err := u.exchange(fmt.Sprintf("%s\ngo movetime %d", history, millis), "bestmove", func(f []string) {
-			if f[0] == "bestmove" && len(f) > 1 {
-				e.Best = f[1]
-			}
+			// bestmove can come from an unfinished iteration. Publish the
+			// move and score together from the last complete line or pair.
 			if f[0] == "info" && len(f) > 1 && f[1] == "depth" {
 				if s, ok := score(f, black); ok {
 					if compare {
 						if pair.update(f, s) {
 							complete := pair
 							e.Comparison = &complete
+							e.Score, e.Best = complete.First.Score, complete.First.Move
+						}
+						if e.Comparison != nil {
+							return
 						}
 					}
 					if j := slices.Index(f, "multipv"); j < 0 || j+1 < len(f) && f[j+1] == "1" {
-						e.Score = s
+						if pv := slices.Index(f, "pv"); pv >= 0 && pv+1 < len(f) {
+							e.Score, e.Best = s, f[pv+1]
+						}
 					}
 				}
 			}

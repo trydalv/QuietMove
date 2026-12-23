@@ -34,6 +34,22 @@ function hint(){
  el('hint').textContent=el('pgn').value.trim()?'Choose Create GIF to preview your game.':'Paste a PGN or load the sample game.'
 }
 let lastReview=null,stopWatching=()=>{}
+// A broadcast hides the editor without replacing its contents. Only a
+// successful save or a recoverable source makes the text safe to discard.
+let cleanPGN=''
+function markSaved(pgn){
+ if(el('pgn').value.trim()===pgn.trim())cleanPGN=pgn.trim()
+}
+function replacePGN(pgn,recoverable=false){
+ const editor=el('pgn'),current=editor.value.trim()
+ const next=pgn.replaceAll('\r\n','\n')
+ if(current&&current!==cleanPGN&&current!==next.trim()&&
+    !confirm('Replace the unsaved PGN in the editor?'))return false
+ editor.value=next
+ cleanPGN=recoverable?editor.value.trim():''
+ reset()
+ return true
+}
 el('home').onclick=()=>{
  if(el('results').classList.contains('broadcast'))el('stopFeed').click()
  if(!el('results').hidden)leaveVariation()
@@ -342,7 +358,7 @@ async function analyzeGame(payload){
  }
 }
 async function run(action){
- if(action==='analyze'||action==='sample')leaveVariation()
+ if(action==='analyze')leaveVariation()
  const sample=action==='sample'
  const grading={mode:el('mode').value}
  if(grading.mode==='rating'&&action!=='sample'){
@@ -365,7 +381,8 @@ async function run(action){
  try{
  if(action==='sample'){
  const example=await fetch('/sample');if(!example.ok)throw Error('Sample missing. Paste a PGN to begin.')
- el('pgn').value=await example.text();reset();action='analyze'
+ if(!replacePGN(await example.text(),true))return
+ action='analyze'
  }
  const annotations=Object.fromEntries(options.map(c=>[c.id,c.checked]))
  if(action==='recap'){

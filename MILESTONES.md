@@ -1,0 +1,54 @@
+# Quiet Move milestones
+
+These are proposed release targets in implementation order. Checking a box means the change was tested locally. Publishing is a separate decision.
+
+## Beta 4 — trustworthy analysis and review
+
+- [x] QM-001 Keep the last complete Stockfish score and its own principal variation together. Reject bounds and invalidate stale disk reports.
+- [x] QM-002 Cancel obsolete live searches even in manual mode. A correction with the same move count must never receive the old score.
+- [x] QM-003 Guard unsaved PGNs across library, profile, finished broadcast and sample loads, including while the editor is hidden.
+- [x] QM-004 Credit each exercise once. A failed continuation must leave solved or revealed results intact.
+- [x] QM-005 Reject malformed dotted moves without losing valid compact move numbers.
+- [x] QM-027 Add browser regression checks for corrected broadcasts, replacing drafts and retrying exercises.
+
+### Verify Beta 4
+
+Set `STOCKFISH_TEST` to the absolute path of a Stockfish executable and `QUIETMOVE_BROWSER` to a Chromium-based browser executable. Run `go test -mod=readonly -count=1 ./...` and `go vet -mod=readonly ./...`. Omitting either environment variable skips its integration checks. The browser test uses a temporary profile and simulated delayed responses. It does not require a live tournament.
+
+The new cache key causes a one-time reanalysis on demand. Existing library snapshots stay readable with their original grades. Run Analyze game again to refresh an older review.
+
+## Beta 5 — startup and responsiveness
+
+- [ ] QM-006, 016, 025 Serve the editor and plain GIF export during engine setup. Show install progress, cancel, repair, version, paths and UCI capability checks in diagnostics. Test offline launch.
+- [ ] QM-007, 008 Identify running versions through a status endpoint. Preserve the library origin on restart and explain port conflicts before switching.
+- [ ] QM-009, 010 Prioritize interactive requests over live backfill. Separate rendering capacity. Benchmark a cancellable reusable engine with crash recovery against cold starts.
+- [ ] QM-011 Preflight GIF memory before analysis, support progress and cancellation, and measure peak memory on 100-frame exports at each size.
+
+## Beta 6 — broadcast reliability
+
+- [ ] QM-012, 013 Suspend discovery timers while watching. Detect a stalled stream after headers, reconnect or poll, and test quiet games with healthy heartbeats.
+- [ ] QM-014 Map partial clocks by main-line ply and ignore variations.
+- [ ] QM-018, 019 Evict live scores incrementally and batch graph updates per animation frame. Measure redraws on a long backfill.
+- [ ] Explore a frozen position while the feed advances, then return to the latest move.
+
+## Beta 7 — library and cache
+
+- [ ] QM-017, 020 Bound disk cache size and expose cleanup separately from library deletion. Return usable reports after cache write failures.
+- [ ] QM-022 Deduplicate reformatted games without merging different initial positions or grading settings. Test migration with existing IndexedDB records.
+- [ ] Export and restore versioned library backups across ports and devices. Validate before replacing data.
+
+## Beta 8 — training
+
+- [ ] QM-015, 021 Align automatic draws in review and exploration. Explain grading in Stockfish units with SAN replies.
+- [ ] Add critical-moment navigation, deeper searches per position and spaced repetition across saved games. Keep original grades reproducible.
+
+## Beta 9 — variations and sharing
+
+- [ ] QM-023 Include legal en passant rights in opening keys and regenerate the book with matching lookup rules.
+- [ ] Save notes and variations, round-trip annotated PGNs and add GIF range, orientation, piece themes and smooth movement.
+
+## 1.0 — platform and accessibility
+
+- [ ] QM-024 Support keyboard square selection, focus restoration and reduced motion.
+- [ ] QM-026 Centralize review, exploration, practice and broadcast transitions. Keep frontend assets embedded and test cancellation on mode changes.
+- [ ] QM-028 Run native startup, Stockfish and browser checks in CI on supported platforms. Verify release archives and evaluate signing.

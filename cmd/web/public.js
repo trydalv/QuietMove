@@ -4,11 +4,8 @@ async function publicGame(path,body,signal){
  return response.json()
 }
 function loadPublic(dialog,pgn){
- if(el('pgn').value.trim()&&(!el('input').hidden||!el('saveGame').disabled)&&
-    !confirm('Replace the current PGN with the selected game?'))return
+ if(!replacePGN(pgn))return
  dialog.close()
- el('pgn').value=pgn
- reset()
  el('pgn').focus()
  message('Game loaded. Choose Analyze game or create a GIF.')
 }
@@ -75,9 +72,7 @@ function spectator(){
  el('catchUp').onclick=()=>{slider.value=slider.max;slider.dispatchEvent(new Event('input'))}
  function load(analyze){
   if(!game?.PGN)return
-  if(prior.editor&&el('pgn').value.trim()&&!confirm('Replace the PGN in the editor with this game?'))return
-  el('pgn').value=game.PGN
-  reset()
+  if(!replacePGN(game.PGN))return
   if(analyze)run('analyze')
   else el('pgn').focus()
  }

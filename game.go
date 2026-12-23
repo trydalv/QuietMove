@@ -19,6 +19,8 @@ type replay struct {
 // Keep unknown tokens so that malformed moves cannot silently disappear.
 var token = regexp.MustCompile(`(?s)^([[:space:]]+|\[(\w+)\s+"((?:[^"\\]|\\.)*)"\s*\]|\{[^}]*\}|;[^\n]*|\(|\)|\$\d+|\d+\.+|\.+|[!?]+|[^\s(){}\[\];$]+)`)
 
+var moveNumber = regexp.MustCompile(`^\d+\.(?:\.\.)?$`)
+
 func parse(pgn string) (*replay, error) {
 	return parseComments(pgn, nil)
 }
@@ -47,7 +49,7 @@ func parseComments(pgn string, comment func(int, string)) (*replay, error) {
 				comment(len(san), t)
 			}
 			continue
-		case ';', '$', '.', '!', '?':
+		case ';', '$', '!', '?':
 			continue
 		case '[':
 			if len(san) > 0 {
@@ -55,8 +57,11 @@ func parseComments(pgn string, comment func(int, string)) (*replay, error) {
 			}
 			r.tags[m[2]] = strings.NewReplacer(`\"`, `"`, `\\`, `\`).Replace(m[3])
 		default:
-			if depth > 0 || strings.TrimSpace(t) == "" || strings.HasSuffix(t, ".") {
+			if depth > 0 || strings.TrimSpace(t) == "" || t == "..." || moveNumber.MatchString(t) {
 				continue
+			}
+			if strings.HasSuffix(t, ".") {
+				return nil, fmt.Errorf("invalid PGN token %q", t)
 			}
 			if r.result != "" {
 				return nil, fmt.Errorf("unexpected text after game result: %q", t)

@@ -134,6 +134,7 @@ const library=(()=>{
      reviews.put(record,id)
     })
     historyPromise=null
+    markSaved(pgn)
     if(current===id){saved(true);notice.hidden=true}
    }catch{
     if(current!==id)return
@@ -160,11 +161,8 @@ const library=(()=>{
  async function restore(item,ply=0,source=dialog){
   const record=await transaction('readonly',(_,reviews)=>reviews.get(item.id))
   if(!record)throw Error('Missing review')
-  if(!el('input').hidden&&el('pgn').value.trim()&&el('pgn').value.trim()!==record.pgn&&
-    !confirm('Replace the PGN in the editor with this saved game?'))return
+  if(!replacePGN(record.pgn,true))return
   source.close()
-  el('pgn').value=record.pgn
-  reset()
   el('mode').value=item.mode
   el('ratings').hidden=item.mode!=='rating'
   el('whiteElo').value=record.white
@@ -206,7 +204,7 @@ const library=(()=>{
     await transaction('readwrite',(games,reviews)=>{games.delete(g.id);reviews.delete(g.id)})
     historyPromise=null
     knownOpenings.delete(g.id)
-    if(current===g.id)saved(false)
+    if(current===g.id){saved(false);cleanPGN=''}
     items=items.filter(item=>item.id!==g.id)
     render()
    })

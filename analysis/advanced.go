@@ -29,6 +29,8 @@ func (p *Comparison) update(f []string, s Score) bool {
 	switch f[j+1] {
 	case "1":
 		p.First = line
+		p.Second = Line{}
+		return false
 	case "2":
 		p.Second = line
 	default:

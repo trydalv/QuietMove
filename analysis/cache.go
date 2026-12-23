@@ -70,7 +70,8 @@ func (a *Analyzer) cached(ctx context.Context, positions []Position, compare []b
 	if len(positions) == 0 {
 		return r, false, fmt.Errorf("missing positions")
 	}
-	key, _ := json.Marshal([]any{"v1", a.digest, a.cfg, positions})
+	// The directory version covers both single-PV and comparison reports.
+	key, _ := json.Marshal([]any{"v2", a.digest, a.cfg, positions})
 	dir := filepath.Join(a.dir, fmt.Sprintf("%x", sha256.Sum256(key)))
 	path := filepath.Join(dir, "analysis.json")
 	cfg := a.cfg

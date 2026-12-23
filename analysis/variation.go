@@ -41,7 +41,7 @@ func (a *Analyzer) Continuations(ctx context.Context, g *chess.Game) ([]Continua
 	pos := g.Position()
 	var latest, iteration []Continuation
 	err = u.exchange(command.String(), "bestmove", func(f []string) {
-		if len(f) < 2 || f[0] != "info" || slices.Contains(f, "lowerbound") || slices.Contains(f, "upperbound") {
+		if len(f) < 2 || f[0] != "info" {
 			return
 		}
 		rank, pv := slices.Index(f, "multipv"), slices.Index(f, "pv")

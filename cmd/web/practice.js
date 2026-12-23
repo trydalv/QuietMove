@@ -3,11 +3,12 @@
 function setupPractice(positions,button,enter,exit,clear,replayChoice,resetChoice){
  const panel=el('practice'),choices=el('choices'),feedback=el('feedback')
  const errors=positions.map((p,i)=>i).filter(i=>['Mistake','Blunder','Missed Win'].includes(positions[i].review?.label))
- let queue=[],step=0,solved=0,locked=false,finished=false
+ let queue=[],step=0,outcomes=[],locked=false,finished=false
+ const solved=()=>outcomes.filter(result=>result==='solved').length
  const original=()=>positions[queue[step]]
  const before=()=>positions[queue[step]-1]
  const comparison=el('comparison')
- let showingPlayed=false,lastComparison
+ let showingPlayed=false,lastComparison,verdict
  el('train').textContent='Retry mistakes · '+errors.length
  el('train').disabled=!errors.length
  el('train').title=errors.length?'Practice mistakes, blunders and missed wins':'No mistakes, blunders or missed wins in this review'
@@ -29,7 +30,7 @@ function setupPractice(positions,button,enter,exit,clear,replayChoice,resetChoic
    choices.append(button(side+' · '+items.length,()=>{
     queue=items
     step=0
-    solved=0
+    outcomes=[]
     choices.hidden=true
     el('exercise').hidden=false
     start()
@@ -37,7 +38,7 @@ function setupPractice(positions,button,enter,exit,clear,replayChoice,resetChoic
   }
  }
  function count(){
-  el('count').textContent='Position '+(step+1)+' of '+queue.length+' · '+solved+' solved'
+  el('count').textContent='Position '+(step+1)+' of '+queue.length+' · '+solved()+' solved'
  }
  function start(){
   showingPlayed=false
@@ -49,7 +50,10 @@ function setupPractice(positions,button,enter,exit,clear,replayChoice,resetChoic
   count()
   el('prompt').textContent=side+' to move'
   feedback.textContent='Find a stronger move. Drag a piece or select its starting square and destination.'
-  el('hintMove').hidden=el('answer').hidden=false
+  el('hintMove').hidden=outcomes[step]==='hinted'
+  el('answer').hidden=false
+  el('again').textContent='Try again'
+  el('again').onclick=start
   el('again').hidden=true
   el('advance').textContent=step+1===queue.length?'Skip and finish':'Skip'
   enter(queue[step]-1)
@@ -122,14 +126,16 @@ function setupPractice(positions,button,enter,exit,clear,replayChoice,resetChoic
   if(locked)return
   locked=true
   clear()
-  if(success)solved++
+  outcomes[step]=success?'solved':'revealed'
   count()
+  verdict=text
   feedback.textContent=text
   if(success)el('prompt').textContent='Solved'
   el('hintMove').hidden=el('answer').hidden=el('again').hidden=true
   el('advance').textContent=step+1===queue.length?'Finish':'Next position'
  }
  el('hintMove').onclick=()=>{
+  outcomes[step]='hinted'
   feedback.textContent='Look at the piece on '+before().bestMove.slice(0,2)+'.'
   el('hintMove').hidden=true
  }
@@ -138,16 +144,16 @@ function setupPractice(positions,button,enter,exit,clear,replayChoice,resetChoic
   el('prompt').textContent='Engine solution'
   enter(queue[step]-1,before().bestMove)
  }
- el('again').onclick=start
  el('advance').onclick=()=>{
   resetChoice()
-  if(finished){step=solved=0;start();return}
+  if(finished){step=0;outcomes=[];start();return}
+  if(!locked)outcomes[step]='skipped'
   if(step+1<queue.length){step++;start();return}
   locked=finished=true
   comparison.hidden=true
   clear()
   el('count').textContent='Practice complete'
-  el('prompt').textContent=solved+' of '+queue.length+' solved'
+  el('prompt').textContent=solved()+' of '+queue.length+' solved'
   feedback.textContent='Moves solved with hints count. Revealed or skipped positions do not.'
   el('hintMove').hidden=el('answer').hidden=el('again').hidden=true
   el('advance').textContent='Practice again'
@@ -157,7 +163,10 @@ function setupPractice(positions,button,enter,exit,clear,replayChoice,resetChoic
   const {p,lines}=entry
   const best=before().bestMove
   if(locked){
-   if(p.played===best)compare(entry)
+   if(p.played===best){
+    if(lines||p.terminal)feedback.textContent=verdict
+    compare(entry)
+   }
    return
   }
   if(p.played===best||p.terminal==='checkmate'){
@@ -184,5 +193,19 @@ function setupPractice(positions,button,enter,exit,clear,replayChoice,resetChoic
   el('review').classList.remove('training')
   el('results').classList.remove('trainingGame')
  }
- return {get active(){return !panel.hidden},get locked(){return locked},render,close,error(text){feedback.textContent=text;el('again').hidden=false}}
+ function error(text){
+  if(finished)return
+  feedback.textContent=text
+  const retry=el('again')
+  retry.hidden=false
+  if(!locked)return
+  retry.textContent='Retry analysis'
+  retry.onclick=()=>{
+   retry.hidden=true
+   showingPlayed=false
+   feedback.textContent='Checking the continuation…'
+   enter(queue[step]-1,before().bestMove)
+  }
+ }
+ return {get active(){return !panel.hidden},get locked(){return locked},render,close,error}
 }

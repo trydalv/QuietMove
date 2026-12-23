@@ -148,6 +148,7 @@ function liveAnalysis(){
   if(!first){
    let shared=0
    while(shared<next.Positions.length&&game.Positions[shared]?.fen===next.Positions[shared].fen&&game.Positions[shared]?.played===next.Positions[shared].played)shared++
+   if(shared<game.Positions.length)held=null
    scores=scores.slice(0,shared)
    grades=grades.slice(0,shared)
   }
@@ -155,6 +156,8 @@ function liveAnalysis(){
   draw=replay
   provider=game.Positions.map((_,i)=>broadcastScore(next.Evaluations?.[i]))
   const changed=id!==nextID
+  // Manual searches can still be streaming when the feed corrects a move.
+  if(changed)controller?.abort()
   id=nextID
   layout()
   if(!id)return
