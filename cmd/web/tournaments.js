@@ -119,7 +119,7 @@ function tournamentBrowser(display,status){
   try{
    const next=await publicGame('/spectate',{pgn:g.pgn},signal)
    if(signal.aborted)return
-   display(next,[round.Round,g.Board?'Board '+g.Board:'',mode].filter(Boolean).join(' · '),{round,id:g.id,analysisID:g.analysisID})
+   display(next,[round.Round,g.Board?'Board '+g.Board:'',mode].filter(Boolean).join(' · '),{round,id:g.id,analysisID:g.analysisID,pgn:g.pgn})
   }catch(err){
    if(signal.aborted)return
    if(el('viewer').open){
@@ -197,6 +197,7 @@ function tournamentBrowser(display,status){
   status.textContent=''
  }
  function openRound(e){
+  pauseSchedule()
   leaveRound()
   round=e
   mode='Connecting…'
@@ -207,17 +208,24 @@ function tournamentBrowser(display,status){
   renderGames()
   subscribe(e.Status==='live')
  }
- el('allTournaments').onclick=leaveRound
- function close(){
+ el('allTournaments').onclick=()=>{leaveRound();startSchedule()}
+ function pauseSchedule(){
   clearInterval(refresh)
   clearInterval(tick)
   discovery?.abort()
+ }
+ function close(){
+  pauseSchedule()
   leaveRound()
  }
  function open(){
   close()
   view='live'
   el('manualLink').open=false
+  startSchedule()
+ }
+ function startSchedule(){
+  pauseSchedule()
   if(events.length)render()
   discover()
   refresh=setInterval(discover,300000)

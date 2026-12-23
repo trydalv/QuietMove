@@ -36,6 +36,32 @@ async function reviewChecks(){
  check(el('liveScore').textContent.includes('+2.50'),'fresh score missing')
  live.stop()
 
+ let display,payload,frames=0
+ tournamentBrowser=fn=>{display=fn;return {close:noop}}
+ spectator()
+ const tour={id:'1',round:{ID:'round',Name:'Masters'},analysisID:'one',pgn:'1. e4 *'}
+ const broadcast={Game:{white:'Alice',black:'Bob'},Positions:[
+  {fen:'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1',after:'Start'},
+  {fen:'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq e3 0 1',played:'e2e4',after:'1. e4'}
+ ]}
+ const raf=window.requestAnimationFrame
+ window.requestAnimationFrame=()=>++frames
+ updates=async function*(path,data){
+  if(path==='/variation'){payload=data;return}
+  for(let i=0;i<100;i++)yield {index:1,value:22,unit:'cp',advantage:.1}
+ }
+ display(broadcast,'Live',tour)
+ await el('runLive').onclick()
+ check(frames===1,'graph redraws not batched: '+frames)
+ window.requestAnimationFrame=raf
+ el('exploreLive').click()
+ check(payload?.pgn===tour.pgn&&payload.ply===1,'wrong exploration source')
+ display({...broadcast,Positions:[...broadcast.Positions,{fen:'rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq e6 0 2',after:'1... e5',played:'e7e5'}]},'Live',{...tour,pgn:'1. e4 e5 *',analysisID:'two'})
+ check(el('cursor').max==='1'&&el('returnGame').textContent.includes('+1'),'snapshot moved')
+ el('returnGame').click()
+ check(el('cursor').value==='2'&&el('pgn').value==='1. d4 d5','failed to return to latest')
+ el('stopFeed').click()
+
  const positions=[{bestMove:'e2e4',value:20},{after:'d4',value:-100,review:{side:'White',label:'Mistake',recommendedSAN:'e4'}}]
  const button=(text,onclick)=>Object.assign(document.createElement('button'),{textContent:text,onclick})
  let move

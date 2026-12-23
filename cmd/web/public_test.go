@@ -21,8 +21,8 @@ func TestRecordedClocks(t *testing.T) {
 	if err != nil || strings.Join(game.Clocks, ",") != "02:59,02:56,02:51" || game.PGN != "" {
 		t.Fatal(game.Clocks, err)
 	}
-	game, err = liveGame("1. e4 c5 { [%clk 0:02:50] } *")
-	if err != nil || len(game.Clocks) > 0 {
+	game, err = liveGame("1. e4 (1. d4 { [%clk 0:02:59] }) c5 { [%clk 0:02:50] } *")
+	if err != nil || strings.Join(game.Clocks,",")!=",02:50" {
 		t.Fatal("misaligned clock", game.Clocks, err)
 	}
 }

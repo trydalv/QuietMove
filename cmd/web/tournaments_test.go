@@ -6,7 +6,18 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 )
+
+func TestStreamHeartbeat(t *testing.T) {
+	timer := time.NewTimer(time.Hour)
+	defer timer.Stop()
+	s := watchedStream{strings.NewReader("\n"), timer}
+	timer.Stop()
+	if n, err := s.Read(make([]byte, 1)); n != 1 || err != nil || !timer.Stop() {
+		t.Fatal("heartbeat did not restart timeout")
+	}
+}
 
 func TestClassicalFilter(t *testing.T) {
 	for _, c := range []struct {

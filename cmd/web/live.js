@@ -28,7 +28,12 @@ function liveAnalysis(){
   return {unit:mate?'mate':'cp',value:mate?n:Math.round(n*100),advantage:mate?Math.sign(n):Math.tanh(n/4)}
  }
  function get(i){return scores[i]||provider[i]}
+ let pendingGraph
  function graph(){
+  if(!pendingGraph&&enabled()&&el('liveGraph').checked)pendingGraph=requestAnimationFrame(plot)
+ }
+ function plot(){
+  pendingGraph=null
   if(!enabled()||!el('liveGraph').checked)return
   plotEvaluation(chart,game.Positions.map((_,i)=>get(i)?.advantage),current)
  }
@@ -53,7 +58,7 @@ function liveAnalysis(){
  }
  function seek(i){
   current=i
-  if(!id)return
+  if(!id||results.classList.contains('frozen'))return
   const active=enabled(),score=get(i),pick=scores[i]
   const grade=active&&el('liveGrades').checked?grades[i]:null
   draw.annotate(i,grade,active&&el('liveArrow').checked&&!game.Positions[i].terminal?pick?.bestMove:null)
@@ -86,6 +91,8 @@ function liveAnalysis(){
   seek(+slider.value)
  }
  function stop(){
+  if(pendingGraph)cancelAnimationFrame(pendingGraph)
+  pendingGraph=null
   controller?.abort()
   observer.disconnect()
   id=null

@@ -91,7 +91,7 @@ function describeMove(previous,p){
  }
 }
 
-function setupReplay(positions,values,livePosition) {
+function setupReplay(positions,values,livePosition,broadcast) {
  const frames=snapshots(positions),board=el('replay'),rows=el('rows').rows
  const slider=el('cursor'),list=el('rows').closest('.table')
  let end=positions.length-1
@@ -157,7 +157,8 @@ function setupReplay(positions,values,livePosition) {
   board,tiles,men,positions,frames,paint,place,values,
   orientSquare:sq=>flipped?63-sq:sq,
   current:()=>current,
-  restore:()=>show(current,true)
+  getPGN:()=>broadcast?broadcast.pgn():el('pgn').value,
+  restore:()=>broadcast?.resume()||show(current,true)
  })
  leaveVariation=variation.exit
  el('flip').onclick=()=>{
@@ -192,7 +193,7 @@ function setupReplay(positions,values,livePosition) {
    symbol.className='grade '+p.review.label.replaceAll(' ','')
    place(badge,to)
   }
-  if(livePosition){
+  if(livePosition&&!variation.active){
    el('current').textContent=p.after
    board.setAttribute('aria-label','Broadcast · '+p.after)
    if(captured!==lastFrame?.captured)showCaptures(captured)

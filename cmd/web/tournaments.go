@@ -125,6 +125,20 @@ func readGames(reader io.Reader, emit func(string) error) error {
 	return flush()
 }
 
+// Any transport bytes, including heartbeats between moves, count as activity.
+type watchedStream struct {
+	io.Reader
+	timer *time.Timer
+}
+
+func (s watchedStream) Read(p []byte) (int, error) {
+	n, err := s.Reader.Read(p)
+	if n > 0 {
+		s.timer.Reset(90 * time.Second)
+	}
+	return n, err
+}
+
 func (s *publicSource) round(w http.ResponseWriter, r *http.Request, id string, stream bool) {
 	if !gameID.MatchString(id) {
 		http.Error(w, "Invalid broadcast round.", 400)
@@ -158,7 +172,9 @@ func (s *publicSource) round(w http.ResponseWriter, r *http.Request, id string, 
 			http.Error(w, "Broadcast stream unavailable.", 502)
 			return
 		}
-		reader = res.Body
+		idle := time.AfterFunc(90*time.Second, cancel)
+		defer idle.Stop()
+		reader = watchedStream{res.Body, idle}
 	} else {
 		raw, err := s.get(r.Context(), "https://lichess.org/api/"+path, "application/x-chess-pgn")
 		if err != nil {

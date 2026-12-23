@@ -113,7 +113,11 @@ func liveGame(raw string) (broadcast, error) {
 		return broadcast{}, errors.New("Only standard chess games are supported.")
 	}
 	evals := map[int]string{}
+	clocks := map[int]string{}
 	ps, g, err := chessgif.CommentedPositions(raw, func(i int, comment string) {
+		if m := clockTag.FindStringSubmatch(comment); i > 0 && m != nil {
+			clocks[i] = strings.TrimPrefix(m[1], "0:")
+		}
 		if m := evalTag.FindStringSubmatch(comment); m != nil {
 			evals[i] = m[1]
 		}
@@ -122,12 +126,10 @@ func liveGame(raw string) (broadcast, error) {
 		return broadcast{}, errors.New("No playable moves available yet. Check the game or try again shortly.")
 	}
 	b := broadcast{Game: g, Positions: ps, Evaluations: evals}
-	// Lichess exports one clock after every move when available. Avoid
-	// shifting clocks to the other player when annotations are incomplete.
-	matches := clockTag.FindAllStringSubmatch(raw, -1)
-	if len(matches) == len(ps)-1 {
-		for _, m := range matches {
-			b.Clocks = append(b.Clocks, strings.TrimPrefix(m[1], "0:"))
+	if len(clocks) > 0 {
+		b.Clocks = make([]string, len(ps)-1)
+		for i, clock := range clocks {
+			b.Clocks[i-1] = clock
 		}
 	}
 	if complete(g.Result) {

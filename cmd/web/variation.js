@@ -1,7 +1,7 @@
 let branchesPromise
 // The replay cursor stays at the selected PGN row. The variation has its
 // own timeline and an abortable search for the currently displayed node.
-function setupVariation({board,tiles,men,positions,frames,paint,place,values,orientSquare,current,restore}){
+function setupVariation({board,tiles,men,positions,frames,paint,place,values,orientSquare,current,restore,getPGN}){
  const panel=el('variation'),status=el('lineStatus'),promotion=el('promotion')
  let trail=[],index=0,base=0,request,waiting=false
  let selected=-1,drag=null,queued=null
@@ -181,7 +181,7 @@ function setupVariation({board,tiles,men,positions,frames,paint,place,values,ori
   }
   const moves=trail.slice(1,index+1).map(v=>v.p.played)
   if(move)moves.push(move)
-  const payload={pgn:el('pgn').value,ply:base,moves,legalOnly:practice.active&&!move}
+  const payload={pgn:getPGN(),ply:base,moves,legalOnly:practice.active&&!move}
   el('retrySearch').hidden=true
   status.textContent=move?'Playing move…':'Evaluating…'
   try{
@@ -317,7 +317,7 @@ function setupVariation({board,tiles,men,positions,frames,paint,place,values,ori
   board.setPointerCapture(e.pointerId)
   if(e.button===2){drag={from,mark:true};return}
   marks.replaceChildren()
-  if(el('results').classList.contains('broadcast'))return
+  if(el('results').classList.contains('broadcast')&&!trail.length)return
   if(position().terminal)return
   if(!ours(from)){drop(from);return}
   if(!trail.length)enter(current())

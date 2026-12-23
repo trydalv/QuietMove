@@ -28,10 +28,12 @@ Windows x64 local measurements with Stockfish 18 and a 400 ms search were 738 ms
 
 ## Beta 6 — broadcast reliability
 
-- [ ] QM-012, 013 Suspend discovery timers while watching. Detect a stalled stream after headers, reconnect or poll, and test quiet games with healthy heartbeats.
-- [ ] QM-014 Map partial clocks by main-line ply and ignore variations.
-- [ ] QM-018, 019 Evict live scores incrementally and batch graph updates per animation frame. Measure redraws on a long backfill.
-- [ ] Explore a frozen position while the feed advances, then return to the latest move.
+- [x] QM-012, 013 Suspend discovery timers while watching. Detect a stalled stream after headers, reconnect or poll, and test quiet games with healthy heartbeats.
+- [x] QM-014 Map partial clocks by main-line ply and ignore variations.
+- [x] QM-018, 019 Evict live scores incrementally and batch graph updates per animation frame. Measure redraws on a long backfill.
+- [x] Explore a frozen position while the feed advances, then return to the latest move.
+
+Browser fixtures verify that a frozen tournament position survives an incoming move, Return to latest catches up without editing the draft, and 100 rapid score updates request one graph redraw. A 90-second timeout on transport inactivity switches to polling. Heartbeats reset that timeout.
 
 ## Beta 7 — library and cache
 

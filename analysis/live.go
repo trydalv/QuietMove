@@ -14,7 +14,28 @@ import (
 type LiveCache struct {
 	mu      sync.Mutex
 	entries map[[32]byte]Evaluation
+	order   [][32]byte
+	oldest  int
 }
+
+func (c *LiveCache) store(key [32]byte, e Evaluation) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.entries == nil {
+		c.entries = make(map[[32]byte]Evaluation)
+	}
+	if _, ok := c.entries[key]; !ok {
+		if len(c.order) == 8192 {
+			delete(c.entries, c.order[c.oldest])
+			c.order[c.oldest] = key
+			c.oldest = (c.oldest + 1) % len(c.order)
+		} else {
+			c.order = append(c.order, key)
+		}
+	}
+	c.entries[key] = e
+}
+
 type LiveUpdate struct {
 	Index int `json:"index"`
 	Score
@@ -70,12 +91,7 @@ func (a *Analyzer) Live(ctx context.Context, ps []Position, ms int, cache *LiveC
 			if err != nil {
 				return err
 			}
-			cache.mu.Lock()
-			if cache.entries == nil || len(cache.entries) >= 8192 {
-				cache.entries = make(map[[32]byte]Evaluation)
-			}
-			cache.entries[key] = e
-			cache.mu.Unlock()
+			cache.store(key, e)
 		}
 		e.Position = ps[i]
 		update := LiveUpdate{Index: i, Score: e.Score, Advantage: e.Advantage(), Best: e.Best, Terminal: e.Terminal, Cached: hit}
