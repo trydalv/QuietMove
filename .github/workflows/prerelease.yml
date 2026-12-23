@@ -43,10 +43,10 @@ jobs:
       matrix:
         include:
           - {os: ubuntu-24.04, package: Linux-Intel-AMD-x64}
-          - {os: ubuntu-24.04-arm, package: Linux-ARM64}
+          - {os: ubuntu-22.04-arm, package: Linux-ARM64}
           - {os: windows-2025, package: Windows-Intel-AMD-x64}
           - {os: windows-11-arm, package: Windows-ARM64-Snapdragon}
-          - {os: macos-15, package: Mac-Apple-Silicon-M-Series}
+          - {os: macos-26, package: Mac-Apple-Silicon-M-Series}
           - {os: macos-15-intel, package: Mac-Intel}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 18
@@ -66,17 +66,21 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y stockfish
-          npx --yes playwright@1.55.0 install --with-deps chromium --only-shell
+          npx --yes playwright@1.55.0 install --with-deps chromium
+      - name: Extract Windows ZIP
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $version = (Get-Content -Raw scripts/prerelease-version.txt).Trim()
+          Expand-Archive -LiteralPath "downloads/QuietMove-${{ matrix.package }}-$version.zip" -DestinationPath unpacked
       - name: Verify native startup, analysis, GIF export and browser workflows
         shell: bash
         run: |
           set -euo pipefail
           export QUIETMOVE_VERSION=$(tr -d '\r\n' < scripts/prerelease-version.txt)
-          mkdir unpacked
           archive=$(echo downloads/QuietMove-${{ matrix.package }}-"$QUIETMOVE_VERSION".*)
           case "$RUNNER_OS" in
             Windows)
-              tar.exe -xf "$archive" -C unpacked
               export QUIETMOVE_BINARY="$(cygpath -w "$PWD/unpacked/QuietMove.exe")"
               for root in '/c/Program Files (x86)' '/c/Program Files'; do
                 if [[ -f "$root/Microsoft/Edge/Application/msedge.exe" ]]; then
@@ -87,6 +91,7 @@ jobs:
               export STOCKFISH_TEST="$(cygpath -w "$PWD/engines/stockfish-18.exe")"
               ;;
             *)
+              mkdir unpacked
               tar -xzf "$archive" -C unpacked
               export QUIETMOVE_BINARY="$PWD/unpacked/QuietMove"
               export STOCKFISH_TEST="$PWD/engines/stockfish-18"
@@ -94,7 +99,7 @@ jobs:
                 export QUIETMOVE_BROWSER="/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
               elif [[ "$RUNNER_ARCH" == ARM64 ]]; then
                 export STOCKFISH_TEST=/usr/games/stockfish
-                export QUIETMOVE_BROWSER=$(find "$HOME/.cache/ms-playwright" -type f \( -name headless_shell -o -name chrome-headless-shell \) -print -quit)
+                export QUIETMOVE_BROWSER=$(find "$HOME/.cache/ms-playwright" -type f -name chrome -print -quit)
               else
                 export QUIETMOVE_BROWSER=$(command -v google-chrome)
               fi

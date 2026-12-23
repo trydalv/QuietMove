@@ -52,6 +52,10 @@ async function reviewChecks(){
   for(let i=0;i<100;i++)yield {index:1,value:22,unit:'cp',advantage:.1}
  }
  display(broadcast,'Live',tour)
+ if(matchMedia('(prefers-reduced-motion: reduce)').matches){
+  check(getComputedStyle(el('replay').querySelector('.man')).transitionDuration==='0s','piece motion still enabled')
+  check(getComputedStyle(el('meter').firstElementChild).transitionDuration==='0s','meter motion still enabled')
+ }
  await el('runLive').onclick()
  check(frames===1,'graph redraws not batched: '+frames)
  window.requestAnimationFrame=raf
@@ -152,6 +156,42 @@ async function reviewChecks(){
  localStorage.clear()
  studyNotes(data,annotated)(0)
  check(el('note').value==='Try {this} ♟'&&el('savedLines').textContent.includes('d4'),'note round trip')
+
+ boardMode.set('review')
+ const promotionPGN='[FEN "7k/P7/8/8/8/8/8/7K w - - 0 1"]\n1. a8=Q+ *'
+ const promotionPositions=await publicGame('/validate',{pgn:promotionPGN})
+ const initial=promotionPositions[0]
+ const promoteData={...data,positions:[{...initial,bestMove:'a7a8q',wdl:[1000,0,0],unit:'cp',value:900},
+  {...promotionPositions[1],wdl:[1000,0,0],unit:'cp',value:900,review:{side:'White',label:'Mistake',recommendedSAN:'a8=Q+'}}]}
+ promoteData.summary={white:{},black:{},advantage:[1,1]}
+ replacePGN(promotionPGN,true)
+ report(promoteData,true,false,true)
+ updates=async function*(path,data,signal){
+  activeSearch=signal
+  payload=data
+  yield {...initial,legal:['a7a8q','a7a8r','a7a8b','a7a8n']}
+ }
+ const tick=()=>new Promise(resolve=>setTimeout(resolve,0))
+ el('replay').focus()
+ key('Enter')
+ for(let i=0;i<4;i++)key('ArrowLeft')
+ for(let i=0;i<5;i++)key('ArrowUp')
+ key('Enter')
+ await tick()
+ key('ArrowUp')
+ key('Enter')
+ check(el('promotion').open,'promotion dialog did not open')
+ const closed=new Promise(resolve=>el('promotion').addEventListener('close',resolve,{once:true}))
+ el('promotion').querySelector('[value=n]').click()
+ await closed
+ check(payload.moves[0]==='a7a8n','underpromotion lost')
+ const exploration=activeSearch
+ el('train').click()
+ check(exploration.aborted&&boardMode.training&&el('choices').contains(document.activeElement),'training did not replace exploration')
+ el('choices').querySelector('button').click()
+ const exercise=activeSearch
+ el('endTraining').click()
+ check(exercise.aborted&&!boardMode.training&&document.activeElement===el('train'),'practice exit leaked search or focus')
 }
 function finishChecks(result){
  document.body=document.createElement('body')

@@ -58,7 +58,7 @@ func TestReviewBrowser(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, browser, "--headless", "--no-first-run", "--no-default-browser-check",
-		"--user-data-dir="+t.TempDir(), "--dump-dom", server.URL)
+		"--force-prefers-reduced-motion", "--user-data-dir="+t.TempDir(), "--dump-dom", server.URL)
 	cmd.WaitDelay = 3 * time.Second
 	out, err := cmd.Output()
 	if err != nil {
