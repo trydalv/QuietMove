@@ -1,6 +1,17 @@
 # <img src="cmd/web/ui/quiet-move.svg" width="42" alt=""> Quiet Move
 
-Review a PGN game move by move with local Stockfish analysis. Optionally export a looping GIF with highlighted moves, player names and the final result.
+Paste a PGN, step through the game with local Stockfish analysis, and replay your mistakes. Export the game as a looping GIF to share it.
+
+[Download Quiet Move](#stable-portable-downloads) · [Try the sample PGN](examples/sample.pgn) · [Read the guide](docs/guide.md)
+
+![Quiet Move reviews the Opera Game. Morphy sacrifices his queen on b8, Black's knight takes it, and White delivers checkmate on d8.](docs/media/review.gif)
+
+**Why give up the queen?** In the Opera Game, **16. Qb8+** draws the knight away from d7, clearing the file for **17. Rd8#**. [Study the sacrifice in a still image](docs/media/queen-sacrifice.png).
+
+| [Retry a mistake](docs/guide.md#retry-mistakes) | [Watch the exported GIF](docs/media/opera-game.gif) |
+| --- | --- |
+| [![Retry mistakes compares Black's 3...Bg4 with Stockfish's 3...Nf6 and shows the resulting evaluations.](docs/media/retry.png)](docs/media/retry.png) | ![The full Opera Game with player names, move grades, and White's evaluation.](docs/media/opera-game.gif) |
+| Select **Played** or **Engine pick** to see each move on the board. Here, **3...Nf6** attacks the pawn on e4. | This 19-second replay uses a 400 px board and 0.55 seconds per half-move. |
 
 ## Desktop installers · [1.1 beta](https://github.com/trydalv/QuietMove/releases/tag/v1.1.0-beta.2)
 
