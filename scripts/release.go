@@ -27,6 +27,9 @@ func read(path string) []byte { b, err := os.ReadFile(path); check(err); return 
 
 func notices() []byte {
 	var text strings.Builder
+	for _, path := range []string{"LICENSE", "BRANDING.md", "THIRD_PARTY.md"} {
+		fmt.Fprintf(&text, "%s\n", read(path))
+	}
 	text.WriteString("Quiet Move uses the FreeType-Go software under the FreeType License.\n")
 	text.WriteString("Stockfish 18 is downloaded separately. Source and GPL license: https://github.com/official-stockfish/Stockfish/tree/sf_18\n")
 	add := func(name, path string) { fmt.Fprintf(&text, "\n--- %s ---\n%s\n", name, read(path)) }

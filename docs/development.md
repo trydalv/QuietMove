@@ -16,6 +16,25 @@ The module root keeps the original [Go API](../chessgif.go) and embeds the examp
 
 To build the six archives locally, run `go run scripts/release.go v1.0.0`. Packages and SHA-256 checksums appear in `dist/v1.0.0/`. Updating `scripts/version.txt` on main triggers the [release workflow](../.github/workflows/release.yml). A `-beta.N` suffix creates a prerelease. A plain `vMAJOR.MINOR.PATCH` tag publishes the latest stable release after the six platform checks pass.
 
+## Desktop packaging
+
+The [release workflow](../.github/workflows/release.yml) builds two per-user Windows installers with NSIS from the extracted ZIPs. On Linux with NSIS installed, reproduce the x64 setup from the repository root after building the matching archives.
+
+```sh
+version=$(cat scripts/version.txt)
+base="dist/$version/QuietMove-Windows-Intel-AMD-x64"
+unzip "$base-$version.zip" -d "$base"
+makensis -NOCD -DSOURCE="$base" -DVERSION="$version" -DOUTPUT="$base-Setup-$version.exe" scripts/windows.nsi
+```
+
+For the universal DMG, use macOS with Xcode command line tools and Go. Copy the matching Mac Intel archive into `downloads/` for its notices. Run `bash scripts/macos.sh` from the repository root. The script builds both architectures with cgo for the native menu bar, combines them with lipo and applies an ad hoc signature. This signature provides no verified publisher identity or notarization.
+
+Source runs and the portable Mac and Linux archives keep terminal controls. The Windows ZIP and installer and the Mac app use the tray or menu bar. Passing `-open=false` skips both browser launch and tray creation for automated testing. Stop that process from the caller.
+
+Before promoting a beta, launch from Start or Applications, check the engine status in the menu, close the browser and reopen it from the menu. Confirm the original library is visible. Quit during analysis and verify that the server stops and the app can restart. Check downloaded copies on a separate machine for platform warnings.
+
+## Local server
+
 The server listens only on this computer. Live analysis and GIF encoding have separate capacity. A review allows three minutes plus one second per position. Balanced analysis uses two threads, 64 MiB hash and 200 ms per position. Selected positions get a second 600 ms search with two candidate moves. The extra results are saved separately alongside the original analysis. Reports include engine metadata and positions in `cache/<hash>/analysis.json`. Changing GIF options reuses the same analysis. Oldest reports are evicted above 256 MiB. To restart, run just the web command. Use `-port 8081` for a different port.
 
 For the optional Stockfish integration test on Windows, set `$env:STOCKFISH_TEST=(Resolve-Path engines/stockfish-18.exe).Path` before running `go test ./...`.

@@ -2,7 +2,7 @@
 
 Review a PGN game move by move with local Stockfish analysis. Optionally export a looping GIF with highlighted moves, player names and the final result.
 
-## Desktop installers · [1.1 beta](https://github.com/trydalv/QuietMove/releases/tag/v1.1.0-beta.1)
+## Desktop installers · [1.1 beta](https://github.com/trydalv/QuietMove/releases/tag/v1.1.0-beta.2)
 
 Choose **Mac-Universal** for any Apple silicon or Intel Mac. Open the DMG and drag Quiet Move into Applications. On Windows, run **Setup** for **Intel-AMD-x64** or **ARM64-Snapdragon** and launch from Start. Quit older versions first.
 
@@ -68,4 +68,4 @@ See the [repository map, command-line usage and Go API](docs/development.md), [e
 
 ## License
 
-MIT License
+Copyright © 2026 trydalv. **All rights reserved.** Official releases are available for personal, noncommercial use under the [license terms](LICENSE). The [Quiet Move name and logo](BRANDING.md) are reserved. [Third-party materials](THIRD_PARTY.md) retain their own licenses.

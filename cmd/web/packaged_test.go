@@ -66,6 +66,20 @@ func TestPackagedStartup(t *testing.T) {
 			t.Fatal(name, err)
 		}
 	}
+	notices, err := os.ReadFile(filepath.Join(resources, "NOTICES.txt"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, path := range []string{"LICENSE", "BRANDING.md", "THIRD_PARTY.md"} {
+		content, err := os.ReadFile(filepath.Join("..", "..", path))
+		if err != nil {
+			t.Fatal(err)
+		}
+		normalize := func(b []byte) string { return strings.ReplaceAll(string(b), "\r\n", "\n") }
+		if !strings.Contains(normalize(notices), normalize(content)) {
+			t.Fatalf("missing %s in packaged notices", path)
+		}
+	}
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 	defer cancel()
 	dir := t.TempDir()

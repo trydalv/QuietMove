@@ -50,3 +50,6 @@ These builds are not publisher-signed or notarized. Compare the download's
 SHA-256 checksum with SHA256SUMS.txt on the same release before opening it.
 Your operating system may show a warning or block an unsigned download.
 https://github.com/trydalv/QuietMove/releases
+
+Copyright (c) 2026 trydalv. All rights reserved. Personal, noncommercial use only.
+See NOTICES.txt for the license, branding policy and third-party credits.
