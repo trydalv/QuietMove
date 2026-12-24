@@ -22,10 +22,18 @@ jobs:
           version=$(cat scripts/version.txt)
           [[ "$version" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-beta\.[0-9]+)?$ ]]
           go run scripts/release.go "$version"
+          sudo apt-get update
+          sudo apt-get install -y nsis
+          for cpu in Intel-AMD-x64 ARM64-Snapdragon; do
+            base="dist/$version/QuietMove-Windows-$cpu"
+            unzip "$base-$version.zip" -d "$cpu"
+            makensis -NOCD -DSOURCE="$cpu" -DVERSION="$version" -DOUTPUT="$base-Setup-$version.exe" scripts/windows.nsi
+          done
           cd "dist/$version"
+          sha256sum *.exe >> SHA256SUMS.txt
           sha256sum -c SHA256SUMS.txt
           mkdir ../../downloads
-          cp *.zip *.tar.gz SHA256SUMS.txt ../../downloads/
+          cp *.exe *.zip *.tar.gz SHA256SUMS.txt ../../downloads/
           tar -xzf "QuietMove-Linux-Intel-AMD-x64-$version.tar.gz"
           ./QuietMove -open=false -setup=false -port 18080 &
           pid=$!
@@ -36,8 +44,33 @@ jobs:
           name: downloads
           path: downloads/
           retention-days: 1
-  native:
+  mac-installer:
     needs: build
+    runs-on: macos-15-intel
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version: stable
+      - uses: actions/download-artifact@v4
+        with:
+          name: downloads
+          path: downloads
+      - run: |
+          bash scripts/macos.sh
+          cd downloads
+          shasum -a 256 *.dmg > mac.sha256
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mac-installer
+          path: |
+            downloads/*.dmg
+            downloads/mac.sha256
+          retention-days: 1
+  native:
+    needs: [build, mac-installer]
     strategy:
       fail-fast: false
       matrix:
@@ -67,12 +100,22 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y stockfish
           npx --yes playwright@1.55.0 install --with-deps chromium
-      - name: Extract Windows ZIP
+      - uses: actions/download-artifact@v4
+        if: runner.os == 'macOS'
+        with:
+          name: mac-installer
+          path: downloads
+      - name: Install Windows package and compare to portable ZIP
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
           $version = (Get-Content -Raw scripts/version.txt).Trim()
           Expand-Archive -LiteralPath "downloads/QuietMove-${{ matrix.package }}-$version.zip" -DestinationPath unpacked
+          $setup = "downloads/QuietMove-${{ matrix.package }}-Setup-$version.exe"
+          $installed = "$env:LOCALAPPDATA\Programs\QuietMove\QuietMove.exe"
+          if ((Start-Process -WindowStyle Hidden -FilePath $setup -ArgumentList '/S' -Wait -PassThru).ExitCode) { throw 'Install failed' }
+          if ((Get-FileHash $installed).Hash -ne (Get-FileHash unpacked/QuietMove.exe).Hash) { throw 'Binary mismatch' }
+          "QUIETMOVE_BINARY=$installed" >> $env:GITHUB_ENV
       - name: Verify native startup, analysis, GIF export and browser workflows
         shell: bash
         run: |
@@ -81,7 +124,6 @@ jobs:
           archive=$(echo downloads/QuietMove-${{ matrix.package }}-"$QUIETMOVE_VERSION".*)
           case "$RUNNER_OS" in
             Windows)
-              export QUIETMOVE_BINARY="$(cygpath -w "$PWD/unpacked/QuietMove.exe")"
               for root in '/c/Program Files (x86)' '/c/Program Files'; do
                 if [[ -f "$root/Microsoft/Edge/Application/msedge.exe" ]]; then
                   export QUIETMOVE_BROWSER="$(cygpath -w "$root/Microsoft/Edge/Application/msedge.exe")"
@@ -108,6 +150,23 @@ jobs:
           if [[ "$STOCKFISH_TEST" != /usr/games/stockfish ]]; then go run ./cmd/setup; fi
           test -n "$QUIETMOVE_BROWSER"
           go test -count=1 -p 1 -v ./...
+          if [[ "$RUNNER_OS" == macOS ]]; then
+            (cd downloads && shasum -a 256 -c mac.sha256)
+            hdiutil attach downloads/*.dmg -mountpoint "$PWD/mounted" -nobrowse -readonly
+            trap 'hdiutil detach "$PWD/mounted"' EXIT
+            app="$PWD/mounted/Quiet Move.app"
+            codesign --verify --strict "$app"
+            export QUIETMOVE_BINARY="$app/Contents/MacOS/QuietMove"
+            lipo "$QUIETMOVE_BINARY" -verify_arch x86_64 arm64
+            go test -count=1 -run '^TestPackagedStartup$' -v ./cmd/web
+          fi
+      - name: Verify Windows uninstall
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $uninstall = "$env:LOCALAPPDATA\Programs\QuietMove\Uninstall.exe"
+          if ((Start-Process -WindowStyle Hidden -FilePath $uninstall -ArgumentList '/S' -Wait -PassThru).ExitCode) { throw 'Uninstall failed' }
+          if (Test-Path $env:QUIETMOVE_BINARY) { throw 'Executable still present' }
   publish:
     if: github.ref == 'refs/heads/main'
     needs: native
@@ -122,12 +181,17 @@ jobs:
         with:
           name: downloads
           path: downloads
-      - name: Publish verified archives
+      - uses: actions/download-artifact@v4
+        with:
+          name: mac-installer
+          path: downloads
+      - name: Publish verified archives and installers
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           version=$(cat scripts/version.txt)
           cd downloads
+          cat mac.sha256 >> SHA256SUMS.txt
           sha256sum -c SHA256SUMS.txt
           if [[ "$version" == *-beta.* ]]; then
             mode=--prerelease
@@ -136,4 +200,4 @@ jobs:
           fi
           gh release create "$version" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
             "$mode" --title "Quiet Move $version" --notes-file ../scripts/START-HERE.txt \
-            *.zip *.tar.gz SHA256SUMS.txt
+            *.exe *.dmg *.zip *.tar.gz SHA256SUMS.txt

@@ -31,9 +31,8 @@ func main() {
 	flag.Parse()
 	if err := launch(standalone, *data, *path, *port, *open, *install); err != nil {
 		log.Println(err)
-		if standalone && *open && runtime.GOOS == "windows" {
-			fmt.Println("Press Enter to close Quiet Move.")
-			fmt.Scanln()
+		if standalone && *open {
+			showError(err.Error())
 		}
 		os.Exit(1)
 	}
@@ -70,7 +69,7 @@ func launch(standalone bool, data, path string, port int, open, install bool) er
 	if existing != "" {
 		running := runningVersion(existing)
 		if running != version {
-			return fmt.Errorf("Quiet Move %s is already running at %s. Open that address to continue, or stop it with Ctrl+C before launching %s", running, existing, version)
+			return fmt.Errorf("Quiet Move %s is already running at %s. Open that address to continue, or quit it from the tray or terminal before launching %s", running, existing, version)
 		}
 		log.Println("Opening Quiet Move already running at", existing)
 		return openURL(existing)
@@ -113,6 +112,9 @@ func launch(standalone bool, data, path string, port int, open, install bool) er
 	server := http.Server{Handler: workspace.handler(), ReadTimeout: 10 * time.Second, ReadHeaderTimeout: 5 * time.Second, IdleTimeout: 60 * time.Second}
 	url := "http://" + ln.Addr().String()
 	log.Println("Quiet Move is running at", url, "(Ctrl+C to quit)")
+	if standalone && open && trayAvailable {
+		return desktop(&server, ln, workspace, url)
+	}
 	if open {
 		go func() {
 			if err := openURL(url); err != nil {

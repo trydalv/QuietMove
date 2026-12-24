@@ -32,7 +32,9 @@ func notices() []byte {
 	add := func(name, path string) { fmt.Fprintf(&text, "\n--- %s ---\n%s\n", name, read(path)) }
 	add("Go", filepath.Join(runtime.GOROOT(), "LICENSE"))
 	add("DejaVu", "assets/LICENSE-DejaVu")
-	output, err := exec.Command("go", "list", "-deps", "-f", "{{with .Module}}{{if not .Main}}{{.Path}}|{{.Dir}}{{end}}{{end}}", "./cmd/web").Output()
+	deps := exec.Command("go", "list", "-deps", "-f", "{{with .Module}}{{if not .Main}}{{.Path}}|{{.Dir}}{{end}}{{end}}", "./cmd/web")
+	deps.Env = append(os.Environ(), "GOOS=windows", "CGO_ENABLED=0")
+	output, err := deps.Output()
 	check(err)
 	seen := map[string]bool{}
 	for _, line := range strings.Split(string(output), "\n") {
@@ -114,7 +116,16 @@ func main() {
 			name := "QuietMove-" + hardware[platform+"/"+arch] + "-" + version + ext
 			fmt.Println(name)
 			exe := filepath.Join(tmp, binary)
-			cmd := exec.Command("go", "build", "-trimpath", "-buildvcs=false", "-ldflags", "-s -w -X main.version="+version, "-o", exe, "./cmd/web")
+			flags := "-s -w -X main.version=" + version
+			if platform == "windows" {
+				flags = "-H=windowsgui " + flags
+				resource := "cmd/web/icon_windows_" + arch + ".syso"
+				icon := exec.Command("go", "run", "github.com/akavel/rsrc@v0.10.2", "-arch", arch, "-ico", "cmd/web/icons/logo.ico", "-o", resource)
+				icon.Stderr = os.Stderr
+				check(icon.Run())
+				defer os.Remove(resource)
+			}
+			cmd := exec.Command("go", "build", "-trimpath", "-buildvcs=false", "-ldflags", flags, "-o", exe, "./cmd/web")
 			cmd.Env = append(os.Environ(), "CGO_ENABLED=0", "GOOS="+platform, "GOARCH="+arch)
 			cmd.Stdout, cmd.Stderr = os.Stdout, os.Stderr
 			check(cmd.Run())

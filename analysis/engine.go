@@ -210,6 +210,7 @@ func startEngine(ctx context.Context, path string, cfg Settings, multiPV int) (u
 	var u uciSession
 	u.interrupt = cancel
 	cmd := exec.CommandContext(ctx, path)
+	hideEngineWindow(cmd)
 	in, err := cmd.StdinPipe()
 	if err != nil {
 		cancel()

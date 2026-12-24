@@ -1,6 +1,18 @@
 Quiet Move | Local chess analysis and GIF export
 
-## Which download do I need?
+## Desktop installers
+
+Quit previous copies first. Windows users can run the **Setup** executable matching their processor.
+Launch from Start and uninstall from Installed apps. On Mac, open the
+**Mac-Universal** DMG and drag Quiet Move into Applications. The same app
+runs on Intel and Apple silicon. Launch the copy in Applications.
+
+Closing the browser leaves Quiet Move running. Use the Quiet Move icon in
+the Windows system tray or Mac menu bar to check Stockfish, reopen the
+review or choose **Quit Quiet Move**. These downloads are unsigned by a
+verified publisher and may be blocked. Check SHA256SUMS.txt before use.
+
+## Portable alternatives
 
 | Your computer | Choose the file containing |
 | --- | --- |
@@ -22,7 +34,7 @@ Extract the matching archive. Skip the source code downloads. No Go installation
 Windows: open QuietMove.exe.
 macOS and Linux: open a terminal in the extracted folder and run ./QuietMove
 
-Keep the terminal open while using Quiet Move. The first launch downloads
+Keep the terminal open for Mac and Linux portable builds. Windows ZIPs use the tray. The first launch downloads
 Stockfish 18 from its official GitHub release and verifies the archive.
 On Linux ARM64 install Stockfish with your package manager first.
 To use your own engine, pass -engine /absolute/path/to/stockfish.
@@ -30,11 +42,11 @@ To skip downloading and make plain GIFs, pass -setup=false.
 
 Quiet Move opens your browser during setup. Choose Engine for progress,
 retry and repair. Launching again reopens the same version. Stop older
-versions with Ctrl+C before upgrading. Quiet Move remembers its first
+versions from the tray or with Ctrl+C before upgrading. Quiet Move remembers its first
 available port from 8080 through 8089. Use the same browser and port
 to keep seeing your saved library.
 
-These builds are not publisher-signed or notarized. Compare the archive's
+These builds are not publisher-signed or notarized. Compare the download's
 SHA-256 checksum with SHA256SUMS.txt on the same release before opening it.
 Your operating system may show a warning or block an unsigned download.
 https://github.com/trydalv/QuietMove/releases

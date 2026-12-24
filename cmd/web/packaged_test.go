@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"debug/buildinfo"
+	"debug/pe"
 	"encoding/json"
 	"image/gif"
 	"io"
@@ -28,7 +29,28 @@ func TestPackagedStartup(t *testing.T) {
 	if version == "" || engine == "" {
 		t.Fatal("expected QUIETMOVE_VERSION and STOCKFISH_TEST")
 	}
-	build, err := buildinfo.ReadFile(binary)
+	metadata := binary
+	resources := filepath.Dir(binary)
+	if runtime.GOOS == "windows" {
+		f, err := pe.Open(binary)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer f.Close()
+		hdr, ok := f.OptionalHeader.(*pe.OptionalHeader64)
+		if !ok || hdr.Subsystem != pe.IMAGE_SUBSYSTEM_WINDOWS_GUI || f.Section(".rsrc") == nil {
+			t.Fatal("expected GUI executable with icon resources")
+		}
+	}
+	if runtime.GOOS == "darwin" && filepath.Base(resources) == "MacOS" {
+		resources = filepath.Join(resources, "..", "Resources")
+		metadata = filepath.Join(t.TempDir(), "thin")
+		arch := map[string]string{"amd64": "x86_64", "arm64": "arm64"}[runtime.GOARCH]
+		if out, err := exec.Command("lipo", binary, "-thin", arch, "-output", metadata).CombinedOutput(); err != nil {
+			t.Fatalf("%s: %v", out, err)
+		}
+	}
+	build, err := buildinfo.ReadFile(metadata)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -40,7 +62,7 @@ func TestPackagedStartup(t *testing.T) {
 		t.Fatalf("package targets %s/%s, test runs on %s/%s", settings["GOOS"], settings["GOARCH"], runtime.GOOS, runtime.GOARCH)
 	}
 	for _, name := range []string{"NOTICES.txt", "START-HERE.txt"} {
-		if info, err := os.Stat(filepath.Join(filepath.Dir(binary), name)); err != nil || info.Size() == 0 {
+		if info, err := os.Stat(filepath.Join(resources, name)); err != nil || info.Size() == 0 {
 			t.Fatal(name, err)
 		}
 	}
