@@ -42,7 +42,7 @@ These builds lack publisher signing and Apple notarization. Compare your downloa
 
 ## Run from source
 
-With Go 1.26 or newer and your platform’s desktop runtime, run this from the repository root.
+With Go 1.26 or newer and your platform’s desktop runtime, run this from the repository root. On macOS and Linux, run `export CGO_ENABLED=0` first to use the same build settings as the release.
 
 ```sh
 go run -tags purego ./cmd/quietmove

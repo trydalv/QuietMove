@@ -29,7 +29,7 @@ makensis -NOCD -DSOURCE="$base" -DVERSION="$version" -DOUTPUT="$base-Setup-$vers
 
 For the universal DMG, copy both Mac archives into `downloads/` on macOS. Run `bash scripts/macos.sh` with Xcode command line tools installed. It combines the tested executables with lipo and applies an ad hoc signature. This provides no verified publisher identity or notarization.
 
-Release builds use `-tags production,purego`. Use `go test -tags purego ./...` for tests without platform development headers. The packaged binary supports `-check` to exercise embedded assets and GIF rendering without opening a window. Add `-engine /path/to/stockfish` to verify analysis too.
+Release builds use `CGO_ENABLED=0` with `-tags production,purego`. Set `export CGO_ENABLED=0` before testing on macOS or Linux. Use `go test -tags purego ./...` for tests without platform development headers. The packaged binary supports `-check` to exercise embedded assets and GIF rendering without opening a window. Add `-engine /path/to/stockfish` to verify analysis too.
 
 Before promoting a beta, launch from Start or Applications, load a PGN, save a GIF and re-open a stored game. Launch a second time and verify the original window returns. Verify that Quit stops analysis and that the library survives a restart.
 
