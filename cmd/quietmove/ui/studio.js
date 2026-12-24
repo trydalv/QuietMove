@@ -1,4 +1,5 @@
 const el=id=>document.getElementById(id)
+/* desktop */
 // The broadcast subscription outlives a snapshot. Only position searches
 // belong to the active board mode and are cancelled on every transition.
 const boardMode=(()=>{
@@ -363,7 +364,7 @@ el('toggle').onclick=()=>{
 }
 // A response chunk may contain several records or just part of a UTF-8 character.
 async function* updates(path,payload,signal){
- const res=await fetch(path,{method:'POST',headers:{'Content-Type':'application/json',Accept:'application/x-ndjson'},body:JSON.stringify(payload),signal})
+ const res=await desktopStream(path,payload,signal)
  if(!res.ok)throw Error(await res.text())
  const reader=res.body.pipeThrough(new TextDecoderStream()).getReader()
  let partial=''
@@ -436,14 +437,10 @@ async function run(action){
   el('recapStatus').textContent='Preparing image…'
   const type=el('recapType').value
   const recap={summary:type!=='graph',graph:type!=='summary'}
-  const res=await fetch('/recap',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({pgn:el('pgn').value,grading,recap})})
+  const res=await fetch('/recap',{method:'POST',headers:{'X-Quiet-Move':'desktop','Content-Type':'application/json'},body:JSON.stringify({pgn:el('pgn').value,grading,recap})})
   if(!res.ok)throw Error(await res.text())
-  const a=document.createElement('a')
-  a.href=URL.createObjectURL(await res.blob())
-  a.download=type==='graph'?'quiet-move-evaluation.png':'quiet-move-summary.png'
-  a.click()
-  setTimeout(()=>URL.revokeObjectURL(a.href),30000)
-  el('recapStatus').textContent='PNG ready'
+  const saved=await saveFile(type==='graph'?'quiet-move-evaluation.png':'quiet-move-summary.png',await res.blob())
+  el('recapStatus').textContent=saved?'PNG saved':'Save cancelled'
   return
  }
  const durations=action==='gif'?timing():{}
@@ -460,7 +457,7 @@ async function run(action){
   Object.assign(payload,{from:+el('gifFrom').value,to:+el('gifTo').value,flip:el('gifView').value==='black',theme:el('gifTheme').value,smooth:el('smooth').checked})
  }else if(sample)payload.cacheOnly=true
  else return await analyzeGame(payload)
- const res=await fetch('/'+action,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload),signal:controller.signal})
+ const res=action==='gif'?await desktopStream('/gif',payload,controller.signal):await fetch('/'+action,{method:'POST',headers:{'X-Quiet-Move':'desktop','Content-Type':'application/json'},body:JSON.stringify(payload),signal:controller.signal})
  if(sample&&res.status===204)return
  if(!res.ok)throw Error(await res.text())
  if(action==='gif'){
@@ -493,12 +490,12 @@ let setupTimer
 async function engineStatus(action=''){
  clearTimeout(setupTimer)
  try{
-  const res=await fetch('/status?action='+action,{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'})
+  const res=await fetch('/status?action='+action,{method:'POST',headers:{'X-Quiet-Move':'desktop','Content-Type':'application/json'},body:'{}'})
   if(!res.ok)throw Error()
   const s=await res.json(),busy=s.State==='working',ready=s.State==='ready'
   el('engineInfo').textContent=ready?'Engine':busy?'Setting up…':'Engine offline'
   el('engineMessage').textContent=s.Message
-  el('engineDetails').textContent=['Quiet Move '+(s.Version||'development'),location.origin,
+  el('engineDetails').textContent=['Quiet Move '+(s.Version||'development'),'Desktop',
    s.Settings.threads+' threads · '+s.Settings.hashMB+' MiB · '+s.Settings.milliseconds+' ms per position',
    'Engine · '+s.Engine,'Cache · '+s.Cache].join('\n')
   el('cancelSetup').hidden=!busy
@@ -508,14 +505,14 @@ async function engineStatus(action=''){
   notice.textContent=[s.Notice,busy?s.Message:ready?'':'Stockfish is offline. Open Engine offline for details.',ready?'':'You can still edit PGNs and create GIFs with annotations off and fixed timing.'].filter(Boolean).join(' ')
   notice.hidden=!notice.textContent
   if(busy)setupTimer=setTimeout(()=>engineStatus(),750)
- }catch{el('engineMessage').textContent='Could not reach the local server.'}
+ }catch{el('engineMessage').textContent='Could not read engine status.'}
 }
 el('engineInfo').onclick=()=>{el('engineDialog').showModal();engineStatus()}
 el('closeEngine').onclick=()=>el('engineDialog').close()
 el('clearCache').onclick=async()=>{
  if(!confirm('Clear cached Stockfish reports? Saved games and the engine will stay in place.'))return
  try{
-  const res=await fetch('/status?action=clear',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'})
+  const res=await fetch('/status?action=clear',{method:'POST',headers:{'X-Quiet-Move':'desktop','Content-Type':'application/json'},body:'{}'})
   el('cacheInfo').textContent=res.ok?'Cache cleared. Saved games are unchanged.':await res.text()
  }catch{el('cacheInfo').textContent='Unable to reach Quiet Move.'}
 }

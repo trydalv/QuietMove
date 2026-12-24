@@ -14,8 +14,8 @@ function studyNotes(data,pgn){
   }catch{}
  }
  function save(){
-  try{localStorage.setItem(key,JSON.stringify(notes));state.textContent='Saved in this browser.';return true}
-  catch{state.textContent='Browser storage unavailable. Download the annotated PGN to keep your work.';return false}
+  try{localStorage.setItem(key,JSON.stringify(notes));state.textContent='Saved in Quiet Move.';return true}
+  catch{state.textContent='Local storage unavailable. Save the annotated PGN to keep your work.';return false}
  }
  function entry(i){return notes[i]??={note:'',lines:[]}}
  function show(i){
@@ -65,12 +65,9 @@ function studyNotes(data,pgn){
   })
   return tags.map(t=>t.trim()).join('\n')+'\n\n'+moves.join(' ')+' '+(data.game.result||'*')+'\n'
  }
- el('downloadPGN').onclick=()=>{
-  const link=document.createElement('a')
-  link.href=URL.createObjectURL(new Blob([annotated()],{type:'application/x-chess-pgn'}))
-  link.download='quiet-move-annotated.pgn'
-  link.click()
-  setTimeout(()=>URL.revokeObjectURL(link.href),30000)
+ el('downloadPGN').onclick=async()=>{
+  try{await saveFile('quiet-move-annotated.pgn',new Blob([annotated()],{type:'application/x-chess-pgn'}))}
+  catch(error){state.textContent=error.message}
  }
  show.annotated=annotated
  return show

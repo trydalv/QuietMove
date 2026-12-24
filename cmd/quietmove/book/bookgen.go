@@ -1,6 +1,6 @@
 //go:build ignore
 
-// Run with go generate ./cmd/web. Uses the pinned module already in the Go cache.
+// Run with go generate ./cmd/quietmove. Uses the pinned module already in the Go cache.
 package main
 
 import (

@@ -6,6 +6,8 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+env:
+  GOFLAGS: -tags=purego
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -35,10 +37,7 @@ jobs:
           mkdir ../../downloads
           cp *.exe *.zip *.tar.gz SHA256SUMS.txt ../../downloads/
           tar -xzf "QuietMove-Linux-Intel-AMD-x64-$version.tar.gz"
-          ./QuietMove -open=false -setup=false -port 18080 &
-          pid=$!
-          trap 'kill "$pid"' EXIT
-          curl --retry 5 --retry-connrefused -fsS http://127.0.0.1:18080/sample | grep -q 'Opera Game'
+          ./QuietMove -check | grep -q '"frames":3'
       - uses: actions/upload-artifact@v4
         with:
           name: downloads
@@ -116,7 +115,7 @@ jobs:
           if ((Start-Process -WindowStyle Hidden -FilePath $setup -ArgumentList '/S' -Wait -PassThru).ExitCode) { throw 'Install failed' }
           if ((Get-FileHash $installed).Hash -ne (Get-FileHash unpacked/QuietMove.exe).Hash) { throw 'Binary mismatch' }
           "QUIETMOVE_BINARY=$installed" >> $env:GITHUB_ENV
-      - name: Verify native startup, analysis, GIF export and browser workflows
+      - name: Verify desktop resources, analysis, GIF export and interface workflows
         shell: bash
         run: |
           set -euo pipefail
@@ -158,7 +157,7 @@ jobs:
             codesign --verify --strict "$app"
             export QUIETMOVE_BINARY="$app/Contents/MacOS/QuietMove"
             lipo "$QUIETMOVE_BINARY" -verify_arch x86_64 arm64
-            go test -count=1 -run '^TestPackagedStartup$' -v ./cmd/web
+            go test -count=1 -run '^TestPackagedStartup$' -v ./cmd/quietmove
           fi
       - name: Verify Windows uninstall
         if: runner.os == 'Windows'

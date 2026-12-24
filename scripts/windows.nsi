@@ -6,8 +6,8 @@ OutFile "${OUTPUT}"
 InstallDir "$LOCALAPPDATA\Programs\QuietMove"
 RequestExecutionLevel user
 SetCompressor /SOLID lzma
-!define MUI_ICON "cmd/web/icons/logo.ico"
-!define MUI_UNICON "cmd/web/icons/logo.ico"
+!define MUI_ICON "cmd/quietmove/icons/logo.ico"
+!define MUI_UNICON "cmd/quietmove/icons/logo.ico"
 !define MUI_ABORTWARNING
 !define MUI_FINISHPAGE_RUN "$INSTDIR\QuietMove.exe"
 !define MUI_WELCOMEPAGE_TEXT "Install Quiet Move ${VERSION} for your Windows account.$\r$\n$\r$\nIf Quiet Move is already running, quit it from the system tray before continuing."

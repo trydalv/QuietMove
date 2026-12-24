@@ -6,7 +6,7 @@
 try{if(localStorage.getItem('studioDark')==='false')document.documentElement.classList.remove('dark')}catch{}
 </script>
 <style>/* studio style */</style>
-<header><button type="button" id="home" aria-label="Quiet Move — Back to review" title="Back to review"><img src="/quiet-move.svg" alt="" width="40" height="40">Quiet Move</button><small>Local workspace</small>
+<header><button type="button" id="home" aria-label="Quiet Move — Back to review" title="Back to review"><img src="/quiet-move.svg" alt="" width="40" height="40">Quiet Move</button><small>Desktop</small>
 <button id="engineInfo" aria-haspopup="dialog">Engine</button>
 <button id="watch" aria-haspopup="dialog">Live board</button>
 <button id="profiles" aria-haspopup="dialog">Import</button>
@@ -30,7 +30,7 @@ try{if(localStorage.getItem('studioDark')==='false')document.documentElement.cla
 <div class="row"><button id="duePractice">Practice due positions</button><small id="dueStatus">Review mistakes across saved games.</small></div>
 <div class="row"><button id="backup">Export backup</button><button id="restoreBackup">Import backup</button><input hidden type="file" id="backupFile" accept=".json,application/json"></div>
 <small id="backupStatus" role="status"></small>
-<p>Completed reviews are saved in this browser. Select a game to reopen it.</p>
+<p>Reviews are saved on this device. To bring games from an older version, choose Import backup and select your library JSON file.</p>
 <div class="row"><input id="findGame" type="search" aria-label="Search games" placeholder="Player, event, date or opening" autofocus><button id="favorites" aria-pressed="false">★ Favorites</button></div>
 <p id="libraryCount" role="status"></p>
 <div id="games"></div>
@@ -97,10 +97,10 @@ try{if(localStorage.getItem('studioDark')==='false')document.documentElement.cla
 <main>
 <section id="input">
 <h1>Analyze your game</h1>
-<p>Paste a PGN to review each move with Stockfish.</p>
+<p>Open a PGN file or paste a game to review each move with Stockfish.</p>
 <div class="setup">
 <div>
-<div class="row"><label for="pgn">Game PGN</label><button id="sample">Load sample</button></div>
+<div class="row"><label for="pgn">Game PGN</label><button id="openPGN">Open PGN…</button><input hidden type="file" id="pgnFile" accept=".pgn,.txt,application/x-chess-pgn,text/plain"><button id="sample">Load sample</button></div>
 <textarea id="pgn" spellcheck="false" placeholder="1. e4 e5 2. Nf3 Nc6 …"></textarea>
 </div>
 <div>
@@ -124,7 +124,7 @@ try{if(localStorage.getItem('studioDark')==='false')document.documentElement.cla
 <h2 id="broadcastName"></h2>
 <button id="changeMatch">All boards</button><button id="stopFeed">Back to review</button>
 </div>
-<div class="row"><h2 id="summary"></h2><button id="train">Retry mistakes</button><button id="saveGame">Save game</button><a id="json" download="quiet-move-analysis.json">Download JSON ↓</a></div>
+<div class="row"><h2 id="summary"></h2><button id="train">Retry mistakes</button><button id="saveGame">Save game</button><a id="json" download="quiet-move-analysis.json">Save JSON…</a></div>
 <button id="openingMove" hidden></button>
 <p id="storageNotice" hidden role="status"></p>
 <p id="gradingNote" hidden></p>
@@ -246,8 +246,8 @@ try{if(localStorage.getItem('studioDark')==='false')document.documentElement.cla
 <option value="summary">Summary only</option>
 <option value="graph">Graph only</option>
 </select>
-<button id="downloadRecap">Download PNG ↓</button>
-<button id="downloadPGN">Annotated PGN ↓</button>
+<button id="downloadRecap">Save PNG…</button>
+<button id="downloadPGN">Save annotated PGN…</button>
 <span id="recapStatus" role="status"></span>
 </div>
 </section>
@@ -289,7 +289,7 @@ try{if(localStorage.getItem('studioDark')==='false')document.documentElement.cla
 <div class="actions row"><button id="render">Create GIF</button><button hidden id="cancelGIF">Cancel export</button></div>
 <div id="gifStatus" role="status"></div>
 </section>
-<section><div class="row"><h2>GIF preview</h2><a hidden id="save" download="quiet-move-game.gif">Download GIF ↓</a></div>
+<section><div class="row"><h2>GIF preview</h2><a hidden id="save" download="quiet-move-game.gif">Save GIF…</a></div>
 <div id="board"><div id="placeholder"><div><span aria-hidden="true">♞</span><strong>Game preview</strong>
 <p id="hint">Choose Create GIF to preview your game.</p></div></div>
 <img hidden id="preview" alt="Animated replay of the pasted chess game"></div></section>

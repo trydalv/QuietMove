@@ -1,14 +1,6 @@
-//go:build cgo
-
 package main
 
-import (
-	_ "embed"
-	"os/exec"
-)
-
-//go:embed icons/logo.png
-var trayIcon []byte
+import "os/exec"
 
 func showError(message string) {
 	exec.Command("/usr/bin/osascript", "-e", `on run argv

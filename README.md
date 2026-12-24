@@ -1,8 +1,8 @@
-# <img src="cmd/web/ui/quiet-move.svg" width="42" alt=""> Quiet Move
+# <img src="cmd/quietmove/ui/quiet-move.svg" width="42" alt=""> Quiet Move
 
-Paste a PGN, step through the game with local Stockfish analysis, and replay your mistakes. Export the game as a looping GIF to share it.
+Open a PGN file or paste a game, step through the game with local Stockfish analysis, and replay your mistakes. Export the game as a looping GIF to share it.
 
-[Download Quiet Move](#stable-portable-downloads) · [Try the sample PGN](examples/sample.pgn) · [Read the guide](docs/guide.md)
+[Download Quiet Move](#standalone-app) · [Try the sample PGN](examples/sample.pgn) · [Read the guide](docs/guide.md)
 
 ![Quiet Move reviews the Opera Game. Morphy sacrifices his queen on b8, Black's knight takes it, and White delivers checkmate on d8.](docs/media/review.gif)
 
@@ -13,38 +13,24 @@ Paste a PGN, step through the game with local Stockfish analysis, and replay you
 | [![Retry mistakes compares Black's 3...Bg4 with Stockfish's 3...Nf6 and shows the resulting evaluations.](docs/media/retry.png)](docs/media/retry.png) | ![The full Opera Game with player names, move grades, and White's evaluation.](docs/media/opera-game.gif) |
 | Select **Played** or **Engine pick** to see each move on the board. Here, **3...Nf6** attacks the pawn on e4. | This 19-second replay uses a 400 px board and 0.55 seconds per half-move. |
 
-## Desktop installers · [1.1 beta](https://github.com/trydalv/QuietMove/releases/tag/v1.1.0-beta.2)
+## Standalone app
 
-Choose **Mac-Universal** for any Apple silicon or Intel Mac. Open the DMG and drag Quiet Move into Applications. On Windows, run **Setup** for **Intel-AMD-x64** or **ARM64-Snapdragon** and launch from Start. Quit older versions first.
+[Download the desktop beta](https://github.com/trydalv/QuietMove/releases/tag/v1.2.0-beta.1) · [All releases](https://github.com/trydalv/QuietMove/releases)
 
-The browser can close while Quiet Move keeps running. Use the logo in the Windows system tray or Mac menu bar to reopen the review, check Stockfish or quit. Windows may place it under hidden icons. Uninstall via Windows Installed apps or move the Mac app to Trash.
+Quiet Move opens in its own window. The board, game library, Stockfish and GIF export run on your computer. No account, browser tab or local server is required.
 
-These builds lack publisher signing and Apple notarization. Your system may block them. Verify the download against the beta release’s SHA256SUMS.txt.
+**Moving from a browser release?** Before upgrading, use **Library → Export backup** in the old version and save any notes as annotated PGNs. Quit the old version. In the desktop app, choose **Library → Import backup** and select the JSON file. It adds missing reviews without replacing existing ones. Open and analyze annotated PGNs separately to restore notes. Practice schedules and preferences stay in the old browser.
 
-## Stable portable downloads
+| Your computer | Download | Getting started |
+| --- | --- | --- |
+| Windows with Intel or AMD | **Intel-AMD-x64-Setup** | Run Setup and open Quiet Move from Start. |
+| Windows on ARM, including Snapdragon | **ARM64-Snapdragon-Setup** | Check Settings → System → About → System type. |
+| Mac with an M chip or Intel | **Mac-Universal** | Open the DMG and drag Quiet Move into Applications. |
+| Linux x86_64 or ARM64 | **Linux-Intel-AMD-x64** or **Linux-ARM64** | Extract the archive and run `./QuietMove`. |
 
-Get the [standalone release](https://github.com/trydalv/QuietMove/releases/tag/v1.0.0) and extract the archive for your computer. No Go installation is needed.
+Windows needs the WebView2 Runtime. Linux needs GTK 4 and WebKitGTK 6.0. On Linux ARM64, install Stockfish with your package manager. On other supported targets the first launch downloads and verifies Stockfish 18. Use **Engine** to check progress. Profile imports and live broadcasts also require a connection.
 
-| Your computer | Download 1.0.0 |
-| --- | --- |
-| **Mac with an Apple M chip** (including Pro, Max and Ultra) | [Mac · Apple silicon](https://github.com/trydalv/QuietMove/releases/download/v1.0.0/QuietMove-Mac-Apple-Silicon-M-Series-v1.0.0.tar.gz) |
-| Mac with an Intel processor | [Mac · Intel](https://github.com/trydalv/QuietMove/releases/download/v1.0.0/QuietMove-Mac-Intel-v1.0.0.tar.gz) |
-| Windows with Intel or AMD | [Windows · Intel or AMD](https://github.com/trydalv/QuietMove/releases/download/v1.0.0/QuietMove-Windows-Intel-AMD-x64-v1.0.0.zip) |
-| Windows on ARM, including Snapdragon | [Windows · ARM64](https://github.com/trydalv/QuietMove/releases/download/v1.0.0/QuietMove-Windows-ARM64-Snapdragon-v1.0.0.zip) |
-| Linux x86_64 | [Linux · Intel or AMD](https://github.com/trydalv/QuietMove/releases/download/v1.0.0/QuietMove-Linux-Intel-AMD-x64-v1.0.0.tar.gz) |
-| Linux aarch64 | [Linux · ARM64](https://github.com/trydalv/QuietMove/releases/download/v1.0.0/QuietMove-Linux-ARM64-v1.0.0.tar.gz) |
-
-On a Mac, check [Apple menu → About This Mac](https://support.apple.com/en-us/116943). If **Chip** starts with Apple M, choose **Mac · Apple silicon**. If **Processor** says Intel, choose **Mac · Intel**. On Windows, check **Settings → System → About → System type**. On Linux, run `uname -m`.
-
-Extract the archive. On Windows, open `QuietMove.exe`. On macOS or Linux, run `./QuietMove` in the extracted folder. Click the Quiet Move logo or name to return to the game review.
-
-These binaries are not publisher-signed or notarized. Compare your archive’s SHA-256 checksum with [SHA256SUMS.txt](https://github.com/trydalv/QuietMove/releases/download/v1.0.0/SHA256SUMS.txt). Windows or macOS may warn or block launch.
-
-**Upgrading from a beta?** Export a library backup first. Stop the old server with Ctrl+C and launch the new executable in the same browser and on the same port to see your saved games.
-
-Your browser opens while Stockfish starts. Open **Engine** for version information, setup progress, retry and repair options. Keep the terminal open and press Ctrl+C to stop. Launching again reopens the same version. Stop an older version before upgrading. Quiet Move remembers its first available port from 8080 through 8089. Each browser and port has its own library.
-
-On first launch the app downloads Stockfish once, except on Linux ARM64 where you should install Stockfish with your package manager. Use `-engine /path/to/stockfish` for a custom build. For offline GIF export pass `-setup=false`. The standalone app stores the engine and reviews under `QuietMove` in your user cache directory. Pass `-data-dir` to choose another folder or `-open=false` to skip browser launch.
+These builds lack publisher signing and Apple notarization. Compare your download with the release’s SHA256SUMS.txt before running it. Your system may warn or block launch.
 
 ## Using Quiet Move
 
@@ -56,14 +42,13 @@ On first launch the app downloads Stockfish once, except on Linux ARM64 where yo
 
 ## Run from source
 
-Run these commands from the project root with Go 1.21 or later.
+With Go 1.26 or newer and your platform’s desktop runtime, run this from the repository root.
 
-```powershell
-go run ./cmd/setup
-go run ./cmd/web
+```sh
+go run -tags purego ./cmd/quietmove
 ```
 
-Open [Quiet Move](http://127.0.0.1:8080). The sample loads with its review if cached. Use **Edit PGN** to reopen the editor, paste a game and choose **Analyze game**. The editor collapses when the report is ready. Dark mode is the default. The moon button switches between light and dark themes. The browser remembers your choice.
+The sample loads with its review if cached. Use **Edit PGN** to reopen the editor, paste a game and choose **Analyze game**. The editor collapses when the report is ready. Dark mode is the default. The moon button switches between light and dark themes. Quiet Move remembers your choice.
 
 The progress indicator counts positions in the initial search and then any positions selected for deeper comparison. **Cancel analysis** stops the current search and keeps your PGN. Restarting reuses fully cached passes. A cancelled pass starts over.
 
@@ -71,7 +56,7 @@ Positive evaluations favor White. The table uses pawns, the JSON uses centipawns
 
 For an animation, open **Export as GIF** at the bottom of the page and choose **Create GIF**. You can do this directly after pasting a game.
 
-Setup downloads the official [Stockfish 18 release](https://github.com/official-stockfish/Stockfish/releases/tag/sf_18) on Windows and macOS (x64 or ARM64) and Linux x64, verifies the archive checksum and reuses the executable on later runs. On other platforms skip setup and supply a compatible engine with `go run ./cmd/web -engine /absolute/path/to/stockfish`. GIF creation works without Stockfish.
+Use `-engine /path/to/stockfish` to select a local engine, `-data-dir` to choose an engine and analysis cache directory, or `-setup=false` to skip automatic downloads. Plain GIF creation works without Stockfish.
 
 ## Development
 

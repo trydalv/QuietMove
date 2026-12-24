@@ -101,11 +101,11 @@ const library=(()=>{
  el('backup').onclick=async()=>{
   try{
    const file=await backup()
-   const a=document.createElement('a')
-   a.href=URL.createObjectURL(new Blob([JSON.stringify(file)],{type:'application/json'}))
-   a.download='quiet-move-library-'+new Date().toISOString().slice(0,10)+'.json'
-   a.click()
-   setTimeout(()=>URL.revokeObjectURL(a.href),30000)
+   const name='quiet-move-library-'+new Date().toISOString().slice(0,10)+'.json'
+   if(!await saveFile(name,new Blob([JSON.stringify(file)],{type:'application/json'}))){
+    backupStatus.textContent='Save cancelled'
+    return
+   }
    backupStatus.textContent=file.records.length+' reviews exported. Keep the backup private.'
   }catch{backupStatus.textContent='Could not export this library.'}
  }
@@ -122,7 +122,7 @@ const library=(()=>{
    backupStatus.textContent=added+' imported · '+(data.records.length-added)+' already saved'
    items=await metadata()
    render()
-  }catch{backupStatus.textContent='Import failed. Check the backup version, game data and available browser storage.'}
+  }catch{backupStatus.textContent='Import failed. Check the backup version, game data and available local storage.'}
   finally{el('restoreBackup').disabled=false}
  }
  async function metadata(){
@@ -243,7 +243,7 @@ const library=(()=>{
    }catch{
     if(current!==id)return
     saved(false)
-    notice.textContent='Unable to save in this browser. Your current review is still available.'
+    notice.textContent='Unable to save in Quiet Move. Your current review is still available.'
     notice.hidden=false
    }
   }
@@ -378,7 +378,7 @@ const library=(()=>{
   try{
    items=await metadata()
    render()
-  }catch{el('libraryCount').textContent='Browser storage is unavailable.'}
+  }catch{el('libraryCount').textContent='Local storage is unavailable.'}
  }
  el('closeLibrary').onclick=()=>dialog.close()
  el('findGame').oninput=render
@@ -530,4 +530,3 @@ function showStats(rows,restore){
  player.onchange=color.onchange=draw
  draw()
 }
-

@@ -1,5 +1,5 @@
 async function publicGame(path,body,signal){
- const response=await fetch(path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body),signal})
+ const response=await fetch(path,{method:'POST',headers:{'X-Quiet-Move':'desktop','Content-Type':'application/json'},body:JSON.stringify(body),signal})
  if(!response.ok)throw Error((await response.text()).trim())
  return response.json()
 }

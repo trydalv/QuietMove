@@ -1,14 +1,10 @@
 package main
 
 import (
-	"bytes"
 	"context"
 	"debug/buildinfo"
 	"debug/pe"
 	"encoding/json"
-	"image/gif"
-	"io"
-	"net/http"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -83,58 +79,18 @@ func TestPackagedStartup(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 	defer cancel()
 	dir := t.TempDir()
-	cmd := exec.CommandContext(ctx, binary, "-open=false", "-setup=false", "-port", "18847", "-engine", engine, "-data-dir", dir)
+	cmd := exec.CommandContext(ctx, binary, "-check", "-setup=false", "-engine", engine, "-data-dir", dir)
 	cmd.Dir = dir
-	var logs bytes.Buffer
-	cmd.Stderr = &logs
-	if err := cmd.Start(); err != nil {
-		t.Fatal(err)
-	}
-	defer func() {
-		cancel()
-		cmd.Wait()
-		if t.Failed() {
-			t.Log(logs.String())
-		}
-	}()
-	client := http.Client{Timeout: 15 * time.Second}
-	const base = "http://127.0.0.1:18847"
-	for {
-		if ctx.Err() != nil {
-			t.Fatal("startup timeout")
-		}
-		res, err := client.Get(base + "/status")
-		if err == nil {
-			var state engineStatus
-			err = json.NewDecoder(res.Body).Decode(&state)
-			res.Body.Close()
-			if err != nil || state.App != "Quiet Move" || state.Version != version || state.State == "offline" {
-				t.Fatal(state, err)
-			}
-			if state.State == "ready" {
-				break
-			}
-		}
-		time.Sleep(150 * time.Millisecond)
-	}
-	for path, marker := range map[string]string{"/": "function setupReplay(", "/quiet-move.svg": "<svg", "/sample": "Opera Game", "/branches": "e2e4"} {
-		res, err := client.Get(base + path)
-		if err != nil {
-			t.Fatal(err)
-		}
-		content, err := io.ReadAll(res.Body)
-		res.Body.Close()
-		if err != nil || res.StatusCode != 200 || !bytes.Contains(content, []byte(marker)) {
-			t.Fatalf("embedded resource %s: %s, %v", path, res.Status, err)
-		}
-	}
-	res, err := client.Post(base+"/gif", "application/json", strings.NewReader(`{"pgn":"1.e4 e5","size":160,"delay":400,"annotations":{"score":true}}`))
+	out, err := cmd.Output()
 	if err != nil {
-		t.Fatal(err)
+		t.Fatal(err, string(out))
 	}
-	defer res.Body.Close()
-	anim, err := gif.DecodeAll(res.Body)
-	if res.StatusCode != 200 || err != nil || len(anim.Image) != 3 || res.Header.Get("X-Duration-Ms") != "1200" {
-		t.Fatal("packaged GIF failed", res.Status, err)
+	var result struct {
+		Version string
+		Engine  bool
+		Frames  int
+	}
+	if json.Unmarshal(out, &result) != nil || result.Version != version || !result.Engine || result.Frames != 3 {
+		t.Fatalf("bad diagnostic: %s", out)
 	}
 }

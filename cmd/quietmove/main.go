@@ -33,6 +33,9 @@ var variationJS []byte
 //go:embed ui/practice.js
 var practiceJS []byte
 
+//go:embed ui/desktop.js
+var desktopJS []byte
+
 //go:embed ui/studio.js
 var studioJS []byte
 
@@ -87,7 +90,8 @@ func studioPage() ([]byte, error) {
 		fmt.Fprintf(&css, ".grade.%s{background:#%02x%02x%02x;color:#%02x%02x%02x;--icon:url(data:image/png;base64,%s)}\n", name, s.Fill.R, s.Fill.G, s.Fill.B, s.Text.R, s.Text.G, s.Text.B, base64.StdEncoding.EncodeToString(buf.Bytes()))
 	}
 	stylesCSS := bytes.Replace(studioCSS, []byte("/* grade styles */"), []byte(css.String()), 1)
-	js := bytes.Replace(studioJS, []byte("/* replay code */"), replayJS, 1)
+	js := bytes.Replace(studioJS, []byte("/* desktop */"), desktopJS, 1)
+	js = bytes.Replace(js, []byte("/* replay code */"), replayJS, 1)
 	js = bytes.Replace(js, []byte("/* study notes */"), notesJS, 1)
 	js = bytes.Replace(js, []byte("/* variation code */"), variationJS, 1)
 	js = bytes.Replace(js, []byte("/* practice code */"), practiceJS, 1)

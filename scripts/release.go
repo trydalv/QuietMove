@@ -35,25 +35,27 @@ func notices() []byte {
 	add := func(name, path string) { fmt.Fprintf(&text, "\n--- %s ---\n%s\n", name, read(path)) }
 	add("Go", filepath.Join(runtime.GOROOT(), "LICENSE"))
 	add("DejaVu", "assets/LICENSE-DejaVu")
-	deps := exec.Command("go", "list", "-deps", "-f", "{{with .Module}}{{if not .Main}}{{.Path}}|{{.Dir}}{{end}}{{end}}", "./cmd/web")
-	deps.Env = append(os.Environ(), "GOOS=windows", "CGO_ENABLED=0")
-	output, err := deps.Output()
-	check(err)
 	seen := map[string]bool{}
-	for _, line := range strings.Split(string(output), "\n") {
-		name, dir, ok := strings.Cut(strings.TrimSpace(line), "|")
-		if !ok || seen[name] {
-			continue
+	for _, osName := range []string{"windows", "darwin", "linux"} {
+		deps := exec.Command("go", "list", "-tags", "production,purego", "-deps", "-f", "{{with .Module}}{{if not .Main}}{{.Path}}|{{.Dir}}{{end}}{{end}}", "./cmd/quietmove")
+		deps.Env = append(os.Environ(), "GOOS="+osName, "CGO_ENABLED=0")
+		output, err := deps.Output()
+		check(err)
+		for _, line := range strings.Split(string(output), "\n") {
+			name, dir, ok := strings.Cut(strings.TrimSpace(line), "|")
+			if !ok || seen[name] {
+				continue
+			}
+			seen[name] = true
+			file := "LICENSE"
+			if name == "github.com/fogleman/gg" {
+				file = "LICENSE.md"
+			}
+			if name == "github.com/golang/freetype" {
+				file = "licenses/ftl.txt"
+			}
+			add(name, filepath.Join(dir, file))
 		}
-		seen[name] = true
-		file := "LICENSE"
-		if name == "github.com/fogleman/gg" {
-			file = "LICENSE.md"
-		}
-		if name == "github.com/golang/freetype" {
-			file = "licenses/ftl.txt"
-		}
-		add(name, filepath.Join(dir, file))
 	}
 	return []byte(text.String())
 }
@@ -122,13 +124,13 @@ func main() {
 			flags := "-s -w -X main.version=" + version
 			if platform == "windows" {
 				flags = "-H=windowsgui " + flags
-				resource := "cmd/web/icon_windows_" + arch + ".syso"
-				icon := exec.Command("go", "run", "github.com/akavel/rsrc@v0.10.2", "-arch", arch, "-ico", "cmd/web/icons/logo.ico", "-o", resource)
+				resource := "cmd/quietmove/icon_windows_" + arch + ".syso"
+				icon := exec.Command("go", "run", "github.com/akavel/rsrc@v0.10.2", "-arch", arch, "-ico", "cmd/quietmove/icons/logo.ico", "-o", resource)
 				icon.Stderr = os.Stderr
 				check(icon.Run())
 				defer os.Remove(resource)
 			}
-			cmd := exec.Command("go", "build", "-trimpath", "-buildvcs=false", "-ldflags", flags, "-o", exe, "./cmd/web")
+			cmd := exec.Command("go", "build", "-tags", "production,purego", "-trimpath", "-buildvcs=false", "-ldflags", flags, "-o", exe, "./cmd/quietmove")
 			cmd.Env = append(os.Environ(), "CGO_ENABLED=0", "GOOS="+platform, "GOARCH="+arch)
 			cmd.Stdout, cmd.Stderr = os.Stdout, os.Stderr
 			check(cmd.Run())

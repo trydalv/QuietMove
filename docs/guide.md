@@ -16,7 +16,7 @@ The starting position has no grade. A move with one legal choice is Forced. Stoc
 
 For other moves, the review uses the moving player's decrease in expected points (win probability plus half the draw probability), floored at zero. Excellent is below 2%, Good starts at 2%, Inaccuracy at 5%, Mistake at 10% and Blunder at 20%. These are objective heuristics. They ignore player ratings and can be less informative in positions that are already clearly won or lost.
 
-The downloaded JSON includes a `review` object for each played move. The field `expectedPointsLost` is a fraction (0.20 represents 20 percentage points). The server computes reviews from the raw cached analysis each time. Changing the grading rules requires no new engine search.
+The downloaded JSON includes a `review` object for each played move. The field `expectedPointsLost` is a fraction (0.20 represents 20 percentage points). Quiet Move computes reviews from the raw cached analysis each time. Changing the grading rules requires no new engine search.
 
 ## Advanced grades
 
@@ -41,7 +41,7 @@ The bar scales the engine's pawn evaluation smoothly with tanh(score / 4). Force
 
 ## Game library
 
-**Analyze game** automatically saves the PGN and completed review in this browser's IndexedDB. Choose **Save game** to add the preloaded sample. The library starts with reviews saved here and does not import older Stockfish cache files. Reopening a review restores its grading settings without a new engine search.
+**Analyze game** automatically saves the PGN and completed review in the desktop library. Choose **Save game** to add the preloaded sample. The library starts with reviews saved here and does not import older Stockfish cache files. Reopening a review restores its grading settings without a new engine search.
 
 Use **Library** to search by player, PGN date, event or opening tag. Star games to filter by favorites. Removing a game leaves the separate engine cache intact. Clearing site data removes the library.
 
@@ -69,11 +69,11 @@ Use ← and → to step through the variation, or select any move in its history
 
 Use the evaluation history buttons to jump between critical moves. Choose **Explore position → Analyze deeper** for a two-second Stockfish search without changing the saved review.
 
-**Library → Practice due positions** combines mistakes from both sides across saved games. A reveal or skip schedules another attempt in ten minutes. A hinted solution returns after one day. Unassisted solves extend the interval to 2, 4, 7, 14 and 30 days. Scheduling stays in this browser and is separate from library backups.
+**Library → Practice due positions** combines mistakes from both sides across saved games. A reveal or skip schedules another attempt in ten minutes. A hinted solution returns after one day. Unassisted solves extend the interval to 2, 4, 7, 14 and 30 days. Scheduling stays in Quiet Move and is separate from library backups.
 
 ## Notes, variations and sharing
 
-Expand **Notes and saved lines** on a reviewed position to write a note. Play a line in **Explore position** and choose **Save variation**. Notes and lines stay in the current browser. Use **Annotated PGN** to transfer them. Paste and analyze that file to recover Quiet Move annotations. The export reconstructs the main line with grades, evaluations and your saved annotations. Keep the original PGN for third-party comments and variations.
+Expand **Notes and saved lines** on a reviewed position to write a note. Play a line in **Explore position** and choose **Save variation**. Notes and lines stay in the app. Use **Annotated PGN** to transfer them. Paste and analyze that file to recover Quiet Move annotations. The export reconstructs the main line with grades, evaluations and your saved annotations. Keep the original PGN for third-party comments and variations.
 
 Under **Export as GIF**, choose the viewpoint, piece colors and an inclusive half-move range. Leave both range fields blank for the whole game. Animated movement uses three intermediate frames for moves lasting at least 100 ms. Timing stays the same. Choose a shorter clip or a smaller board if the animation exceeds the frame budget.
 
@@ -86,7 +86,7 @@ Tab to the board and press Enter to browse squares. Use the arrow keys to move i
 Choose **Explore position** in a review. Click a suggested move to play it on the variation board. Stockfish scores appear separately. **Back to game** restores the original review.
 
 - **Opening book** counts distinct opening lines containing that continuation. The ordering reflects coverage in the book and says nothing about the move's win rate.
-- **Saved games** shows how many games in this browser followed each move, with White wins, draws and Black wins in that order. Unknown results count toward the total only. The index uses the first 50 half-moves of each distinct saved PGN. It counts a repeated position once per game, using its first occurrence. If only one source has continuations, the panel displays that source automatically.
+- **Saved games** shows how many games in Quiet Move followed each move, with White wins, draws and Black wins in that order. Unknown results count toward the total only. The index uses the first 50 half-moves of each distinct saved PGN. It counts a repeated position once per game, using its first occurrence. If only one source has continuations, the panel displays that source automatically.
 
 ## Opening recognition
 
@@ -94,7 +94,7 @@ Reviews match the first 50 half-moves from the standard starting position agains
 
 **Library → Player stats** groups games by opening family. Select a family to open its most recently saved review. Accuracy covers the full game. The library computes opening labels for older reviews in memory so search works without reanalysis.
 
-Run `go generate ./cmd/web` to regenerate `openings.json` and `branches.json` from the pinned module's `opening/eco_lichess.tsv`. The generator checks the legality of every move and verifies the final position of every line. The browser requests the continuation index from localhost when exploring.
+Run `go generate ./cmd/quietmove` to regenerate `openings.json` and `branches.json` from the pinned module's `opening/eco_lichess.tsv`. The generator checks the legality of every move and verifies the final position of every line. The desktop app loads the embedded continuation index when exploring.
 
 ## Public games
 
@@ -102,7 +102,7 @@ Run `go generate ./cmd/web` to regenerate `openings.json` and `branches.json` fr
 
 Choose **Live**, **Upcoming** or **Recently finished**. The schedule uses [featured Lichess broadcasts](https://lichess.org/broadcast) in tiers 3 and above, with a recognizable starting time of at least 60 minutes. Named rapid, blitz, bullet, computer and playoff events are excluded. Incomplete metadata can hide a qualifying event. Upcoming times are local. The schedule refreshes every five minutes while browsing broadcasts.
 
-Select a round and a pairing. Starred players, ongoing games and boards featuring a player rated 2600 or higher take priority. Stars match player names and stay in this browser. Search by player or board number. A [round stream](https://github.com/lichess-org/api/blob/master/doc/specs/tags/broadcasts/api-stream-broadcast-round-broadcastRoundId-pgn.yaml) brings in moves as they arrive. The app falls back to a snapshot every 15 seconds on disconnect. Manual Lichess links or eight-character IDs support all speeds and use delayed 15-second polling.
+Select a round and a pairing. Starred players, ongoing games and boards featuring a player rated 2600 or higher take priority. Stars match player names and stay in Quiet Move. Search by player or board number. A [round stream](https://github.com/lichess-org/api/blob/master/doc/specs/tags/broadcasts/api-stream-broadcast-round-broadcastRoundId-pgn.yaml) brings in moves as they arrive. The app falls back to a snapshot every 15 seconds on disconnect. Manual Lichess links or eight-character IDs support all speeds and use delayed 15-second polling.
 
 Games open on the main analysis board. Flip, draw arrows, click move rows or use the slider and arrow keys. Recorded clocks appear when supplied. Use **Explore position** to try a line on a tournament board while new moves arrive. **Return to latest** rejoins the current game. **Latest** rejoins the action. **All boards** switches games within a tournament. **Back to review** stops the feed and restores your prior recorded position. Finished games offer **Analyze game** and **Load completed PGN**.
 
@@ -114,9 +114,9 @@ Look up a public username. Choose [Chess.com](https://www.chess.com/news/view/pu
 
 Select a game to load the editor for analysis or GIF export. **Open review** restores the latest saved review of the same PGN, ignoring move numbering, tag order and spacing between moves. Different starting positions and grading settings remain separate. Analyzing a game automatically saves its review locally.
 
-Use **Library → Export backup** to move reviews between browsers or computers. Keep the JSON file private. **Import backup** checks the PGNs against the recorded positions locally before adding missing reviews. It skips duplicates and never replaces your current games. The separate engine cache retains up to 256 MiB of reports after successful writes. **Engine → Clear analysis cache** leaves your library and Stockfish installed.
+Use **Library → Export backup** to move reviews between installations. Keep the JSON file private. **Import backup** checks the PGNs against the recorded positions locally before adding missing reviews. It skips duplicates and never replaces your current games. The separate engine cache retains up to 256 MiB of reports after successful writes. **Engine → Clear analysis cache** leaves your library and Stockfish installed.
 
-The server sends the requested game ID, TV request or username and archive selection to the relevant provider. It does not upload the PGN editor, library or engine output. Profile responses are reused for five minutes in server memory, capped at 24 MiB total. Individual responses are limited to 16 MiB. Requests run serially and a rate limit pauses requests to that provider for a minute. Offline PGN review and GIF export remain available.
+Quiet Move sends the requested game ID, TV request or username and archive selection to the relevant provider. It does not upload the PGN editor, library or engine output. Profile responses are reused for five minutes in server memory, capped at 24 MiB total. Individual responses are limited to 16 MiB. Requests run serially and a rate limit pauses requests to that provider for a minute. Offline PGN review and GIF export remain available.
 
 ## Playback
 
@@ -145,7 +145,7 @@ Grade keys use the exact review names, including spaces in `Only Move` and `Miss
 
 ## GIF annotations
 
-Choose any combination of the checkboxes, then click **Create GIF**. The server runs analysis automatically when needed and reuses cached results when you change the visuals or timing. Leave them all off with fixed speed for a plain GIF without Stockfish. **Analyze game** opens the separate review table.
+Choose any combination of the checkboxes, then click **Create GIF**. Quiet Move runs analysis automatically when needed and reuses cached results when you change the visuals or timing. Leave them all off with fixed speed for a plain GIF without Stockfish. **Analyze game** opens the separate review table.
 
 | Option | What appears in the downloaded animation |
 | --- | --- |
@@ -158,4 +158,4 @@ With the default orientation and player names present, Black appears above the b
 
 The player strips show accuracy and the pieces each player has captured so far. Choose **Flip board** (⇅) to reverse the player strips, coordinates and evaluation bar. The bar uses the same scale as the GIF. Scores always use White's perspective. Flipping the review leaves exported GIFs unchanged.
 
-**Download PNG** saves the full game's summary and graph, summary alone or graph alone. Active table filters do not change the exported image.
+**Save PNG** saves the full game's summary and graph, summary alone or graph alone. Active table filters do not change the exported image.

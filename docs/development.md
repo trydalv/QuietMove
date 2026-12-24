@@ -4,9 +4,9 @@
 | --- | --- |
 | [replay](../replay) | PGN validation, legal positions, artwork, GIFs and PNG summaries |
 | [analysis](../analysis) | Stockfish sessions, grading, tactics and cache |
-| [cmd/web](../cmd/web) | Local server, launcher and provider clients |
-| [cmd/web/ui](../cmd/web/ui) | Embedded HTML, CSS, JavaScript and logo |
-| [cmd/web/book](../cmd/web/book) | Opening book generator and generated indexes |
+| [cmd/quietmove](../cmd/quietmove) | Wails desktop window, native dialogs, tray, and provider clients |
+| [cmd/quietmove/ui](../cmd/quietmove/ui) | Embedded HTML, CSS, JavaScript and logo |
+| [cmd/quietmove/book](../cmd/quietmove/book) | Opening book generator and generated indexes |
 | [cmd/chessgif](../cmd/chessgif) | Command-line converter |
 | [internal/stockfish](../internal/stockfish) and [cmd/setup](../cmd/setup) | Verified Stockfish installation |
 | [examples](../examples) | Opera Game PGN and a configuration template |
@@ -14,7 +14,7 @@
 
 The module root keeps the original [Go API](../chessgif.go) and embeds the example PGN. Run commands from the repository root.
 
-To build the six archives locally, run `go run scripts/release.go v1.0.0`. Packages and SHA-256 checksums appear in `dist/v1.0.0/`. Updating `scripts/version.txt` on main triggers the [release workflow](../.github/workflows/release.yml). A `-beta.N` suffix creates a prerelease. A plain `vMAJOR.MINOR.PATCH` tag publishes the latest stable release after the six platform checks pass.
+To build the six archives locally, run `go run scripts/release.go v1.2.0-beta.1`. Packages and SHA-256 checksums appear in `dist/v1.2.0-beta.1/`. Updating `scripts/version.txt` on main triggers the [release workflow](../.github/workflows/release.yml). A `-beta.N` suffix creates a prerelease. A plain `vMAJOR.MINOR.PATCH` tag publishes the latest stable release after the six platform checks pass.
 
 ## Desktop packaging
 
@@ -27,21 +27,23 @@ unzip "$base-$version.zip" -d "$base"
 makensis -NOCD -DSOURCE="$base" -DVERSION="$version" -DOUTPUT="$base-Setup-$version.exe" scripts/windows.nsi
 ```
 
-For the universal DMG, use macOS with Xcode command line tools and Go. Copy the matching Mac Intel archive into `downloads/` for its notices. Run `bash scripts/macos.sh` from the repository root. The script builds both architectures with cgo for the native menu bar, combines them with lipo and applies an ad hoc signature. This signature provides no verified publisher identity or notarization.
+For the universal DMG, copy both Mac archives into `downloads/` on macOS. Run `bash scripts/macos.sh` with Xcode command line tools installed. It combines the tested executables with lipo and applies an ad hoc signature. This provides no verified publisher identity or notarization.
 
-Source runs and the portable Mac and Linux archives keep terminal controls. The Windows ZIP and installer and the Mac app use the tray or menu bar. Passing `-open=false` skips both browser launch and tray creation for automated testing. Stop that process from the caller.
+Release builds use `-tags production,purego`. Use `go test -tags purego ./...` for tests without platform development headers. The packaged binary supports `-check` to exercise embedded assets and GIF rendering without opening a window. Add `-engine /path/to/stockfish` to verify analysis too.
 
-Before promoting a beta, launch from Start or Applications, check the engine status in the menu, close the browser and reopen it from the menu. Confirm the original library is visible. Quit during analysis and verify that the server stops and the app can restart. Check downloaded copies on a separate machine for platform warnings.
+Before promoting a beta, launch from Start or Applications, load a PGN, save a GIF and re-open a stored game. Launch a second time and verify the original window returns. Verify that Quit stops analysis and that the library survives a restart.
 
-## Local server
+## Desktop architecture
 
-The server listens only on this computer. Live analysis and GIF encoding have separate capacity. A review allows three minutes plus one second per position. Balanced analysis uses two threads, 64 MiB hash and 200 ms per position. Selected positions get a second 600 ms search with two candidate moves. The extra results are saved separately alongside the original analysis. Reports include engine metadata and positions in `cache/<hash>/analysis.json`. Changing GIF options reuses the same analysis. Oldest reports are evicted above 256 MiB. To restart, run just the web command. Use `-port 8081` for a different port.
+The Wails window serves embedded assets and calls Go handlers in process. No TCP listener is started. The UI uses Wails streams for analysis, variations, live games and GIFs so intermediate updates and cancellation work across WebView implementations. The native save dialog chooses export paths. The app’s WebView profile stores games, notes and preferences separately from the engine cache.
 
-For the optional Stockfish integration test on Windows, set `$env:STOCKFISH_TEST=(Resolve-Path engines/stockfish-18.exe).Path` before running `go test ./...`.
+Live analysis and GIF encoding have separate capacity. A review allows three minutes plus one second per position. Balanced analysis uses two threads, 64 MiB hash and 200 ms per position. Selected positions get a second 600 ms search with two candidate moves. The extra results are saved separately alongside the original analysis. Reports include engine metadata and positions in `cache/<hash>/analysis.json`. Changing GIF options reuses the same analysis. Oldest reports are evicted above 256 MiB.
+
+For the optional Stockfish integration test on Windows, set `$env:STOCKFISH_TEST=(Resolve-Path engines/stockfish-18.exe).Path` before running `go test -tags purego ./...`.
 
 ## CLI quick start
 
-From the project root with Go 1.21 or newer, run the included Opera Game.
+From the project root with Go 1.26 or newer, run the included Opera Game.
 
 ```powershell
 go run ./cmd/chessgif
@@ -89,6 +91,6 @@ err := chessgif.Convert(output, input, opts)
 
 [game.go](../replay/game.go) handles PGN and replay using github.com/notnil/chess. [render.go](../replay/render.go) handles layout, text, highlights and timing using golang.org/x/image and the standard GIF encoder. [pieces.go](../replay/pieces.go) draws the original vector pieces using github.com/fogleman/gg. The binary embeds DejaVu Sans through github.com/go-fonts/dejavu. See the [font license](../assets/LICENSE-DejaVu).
 
-Run `go test ./...` and `go vet ./...` to check changes.
+Run `go test -tags purego ./...` and `go vet -tags purego ./...` to check changes.
 
 See [milestones](MILESTONES.md) for native and browser regression checks.
