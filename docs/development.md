@@ -57,6 +57,8 @@ A `Cause` is saved as `cause` in each review. It holds a `kind`, and where known
 | `lost-material`, `missed-material` | Material that the engine’s line wins and keeps |
 | `won-less`, `recaptured-less` | The move wins something, but another wins more |
 
+Material is compared only where the next move is no capture, since engine lines often stop in the middle of a trade. A single pawn needs more proof: the score falls by at least half a pawn, at most four quiet moves come before the capture, and the pawn cannot be taken back at once. This keeps gambits and pawns that are won back from being called mistakes.
+
 To add a reason:
 
 1. Write a rule that returns a `Cause` only when the board, the line and the score prove it. When in doubt return nil.

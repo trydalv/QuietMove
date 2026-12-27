@@ -114,6 +114,9 @@ func lostMaterial(e evidence) *Cause {
 	if !alone && !(e.lostEnd > 0 && e.wonEnd >= 0 && e.lost.net < 0 && e.won.net >= 0) {
 		return nil
 	}
+	if e.lost.net == -1 && !e.pawn(e.played, e.lostEnd) {
+		return nil
+	}
 	if forks(e.played, 1) {
 		if c := e.lostToCheck(); e.lost.what == "a "+c.Piece {
 			return c
@@ -138,6 +141,9 @@ func missedMaterial(e evidence) *Cause {
 	if e.wonEnd < 0 || e.won.net <= 0 || !better {
 		return nil
 	}
+	if e.won.net-max(e.lost.net, 0) == 1 && !e.pawn(e.best, e.wonEnd) {
+		return nil
+	}
 	board := e.best[0].next.Board()
 	if target := threat(board, e.best[0].move.S2()); target != chess.NoSquare && e.best[0].direct() {
 		return e.missed(Cause{Kind: MissedCheck, Theme: "Fork", Piece: kindName(board.Piece(target).Type()), Square: target.String()})
@@ -156,6 +162,27 @@ func lostPiece(e evidence) *Cause {
 		return nil
 	}
 	return e.punished(Cause{Kind: LostMaterial, Theme: theme(e.played, 1)})
+}
+
+// pawn confirms a claim about a single pawn. It must fall soon, or something
+// else is to blame. Engine lines also leave pawns hanging that could simply be
+// taken back, so those do not count.
+func (e evidence) pawn(line []step, end int) bool {
+	quiet := 0
+	for _, s := range line[:end] {
+		if !s.capture() {
+			quiet++
+		}
+	}
+	if quiet > 4 || e.dropped() < 50 {
+		return false
+	}
+	for _, back := range line[end].next.ValidMoves() {
+		if back.S2() == line[end].move.S2() {
+			return false
+		}
+	}
+	return true
 }
 
 func (e evidence) after(line []step, i int) swing {

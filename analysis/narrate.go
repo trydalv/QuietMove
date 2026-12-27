@@ -456,7 +456,38 @@ func exchange(pos *chess.Position, steps []step) (swing, int) {
 		}
 		break
 	}
-	return swing{}, -1
+	return lasting(pos, steps)
+}
+
+// lasting settles a line that stops in the middle of an exchange. It compares
+// material only where the next move is no capture, and trusts what holds at the
+// last three of those moments.
+func lasting(pos *chess.Position, steps []step) (swing, int) {
+	var calm []int
+	for i := range steps[:len(steps)-1] {
+		if !steps[i+1].capture() {
+			calm = append(calm, i)
+		}
+	}
+	if len(calm) < 3 {
+		return swing{}, -1
+	}
+	calm = calm[len(calm)-3:]
+	at := func(i int) swing { return material(pos.Board(), steps[i].next.Board(), pos.Turn()) }
+	least, end := at(calm[0]), calm[0]
+	for _, i := range calm[1:] {
+		s := at(i)
+		if s.net*least.net < 0 {
+			return swing{}, -1
+		}
+		if max(s.net, -s.net) < max(least.net, -least.net) {
+			least, end = s, i
+		}
+	}
+	for end > 0 && !steps[end].capture() {
+		end--
+	}
+	return least, end
 }
 
 var worth = map[chess.PieceType]int{chess.Queen: 9, chess.Rook: 5, chess.Bishop: 3, chess.Knight: 3, chess.Pawn: 1}
