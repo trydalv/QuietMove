@@ -528,11 +528,18 @@ func material(from, to *chess.Board, side chess.Color) swing {
 	if net == 0 {
 		return swing{}
 	}
-	text := strings.Join(first, " and ")
+	text := list(first)
 	if len(second) > 0 {
-		text += " for " + strings.Join(second, " and ")
+		text += " for " + list(second)
 	}
 	return swing{net, text, piece[net > 0]}
+}
+
+func list(items []string) string {
+	if last := len(items) - 1; last > 0 {
+		return strings.Join(items[:last], ", ") + " and " + items[last]
+	}
+	return strings.Join(items, "")
 }
 
 func pieces(kind chess.PieceType, n int) string {

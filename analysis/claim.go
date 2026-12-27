@@ -157,17 +157,24 @@ func (n narrator) count() (played, best tally) {
 			break
 		}
 	}
-	settle := func(r result) tally {
+	settle := func(r result, i int) tally {
 		t := tally{line: follow(n.pos, r.line), runner: r.runner}
+		result := func(line []step) swing {
+			return material(n.pos.Board(), line[len(line)-1].next.Board(), n.pos.Turn())
+		}
 		if len(t.line) > 0 {
-			t.swing = material(n.pos.Board(), t.line[len(t.line)-1].next.Board(), n.pos.Turn())
+			t.swing = result(t.line)
+			// Show why the last piece cannot be taken back.
+			if more := answered(t.line, i); result(more).net == t.net {
+				t.line = more
+			}
 		}
 		if t.runner != "" {
 			t.net = r.gain
 		}
 		return t
 	}
-	return settle(lost[first]), settle(won[first])
+	return settle(lost[first], 1), settle(won[first], 0)
 }
 
 // tally is a counted line and what it leaves, seen by the player who moved.
@@ -193,11 +200,12 @@ func (n narrator) blame(lost, won tally) *Cause {
 			return nil
 		}
 		line = played
-		c = punished(Cause{Kind: LostMaterial, Theme: theme(played, 1), Piece: lost.piece, Material: lost.what}, played)
+		c = punished(Cause{Kind: LostMaterial, Piece: lost.piece, Material: lost.what}, played)
+		n.name(c, played, 1)
 		if at := lost.promotes(1); at != "" {
 			c = punished(Cause{Kind: AllowedPromotion, Piece: "pawn", Square: at}, played)
 		} else if target := double(played, 1); target != chess.NoSquare {
-			c.Kind, c.Theme, c.Square, c.Material = LostToCheck, "Fork", target.String(), ""
+			c.Kind, c.Theme, c.At, c.Square, c.Material = LostToCheck, Fork, c.From, target.String(), ""
 			c.Piece = kindName(played[1].next.Board().Piece(target).Type())
 		}
 	case won.promotes(0) != "":
@@ -207,19 +215,28 @@ func (n narrator) blame(lost, won tally) *Cause {
 		if played[0].move.S2().String() == n.taken {
 			kind = RecapturedLess
 		}
-		c = missed(Cause{Kind: kind, Theme: theme(best, 0), Piece: won.piece, Material: lost.what}, best)
+		c = missed(Cause{Kind: kind, Piece: won.piece, Material: lost.what}, best)
+		n.name(c, best, 0)
 	default:
-		c = missed(Cause{Kind: MissedMaterial, Theme: theme(best, 0), Piece: won.piece, Material: won.what}, best)
+		c = missed(Cause{Kind: MissedMaterial, Piece: won.piece, Material: won.what}, best)
+		n.name(c, best, 0)
 		// The opponent may lose something else to save the attacked piece.
 		if board := best[0].next.Board(); best[0].direct() && !best[0].capture() && won.net > 1 {
 			if target := threat(board, best[0].move.S2()); target != chess.NoSquare {
-				c.Kind, c.Theme, c.Square, c.Material = MissedCheck, "Fork", target.String(), ""
+				c.Kind, c.Theme, c.At, c.Square, c.Material = MissedCheck, Fork, c.From, target.String(), ""
 				c.Piece = kindName(board.Piece(target).Type())
 			}
 		}
 	}
 	c.Line = numbered(line)
 	return c
+}
+
+// name adds the tactic that wins the piece for the side that moves at i.
+func (n narrator) name(c *Cause, line []step, i int) {
+	if m := tactic(n.pos, line, i, c.Piece); m.name != "" {
+		c.Theme, c.At = m.name, m.at
+	}
 }
 
 // dropped is the fall in centipawns for the player who moved.
@@ -239,7 +256,9 @@ func double(line []step, i int) chess.Square {
 	board, from := line[i].next.Board(), line[i].move.S2()
 	for j := i + 2; j < len(line); j += 2 {
 		at := line[j].move.S2()
-		if line[j].capture() && line[j].move.S1() == from && board.Piece(at) != chess.NoPiece && attacks(board, from, at) {
+		target := board.Piece(at).Type()
+		// Something else may be taken later on the square that the king left.
+		if line[j].capture() && line[j].move.S1() == from && target != chess.NoPieceType && target != chess.King && attacks(board, from, at) {
 			return at
 		}
 		if line[j].move.S1() == from {

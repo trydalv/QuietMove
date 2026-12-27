@@ -10,8 +10,9 @@ import (
 // into a hint. A move without a proven reason has no Cause.
 type Cause struct {
 	Kind string `json:"kind"`
-	// Theme names the pattern that decided it, such as "Fork".
+	// Theme names the tactic that decided it, such as Fork (see motif.go).
 	Theme string `json:"theme,omitempty"`
+	At    string `json:"at,omitempty"` // Square where the tactic was played.
 	// Move is the stronger move for a missed chance, otherwise the reply that
 	// punishes the played one.
 	Move     string `json:"move,omitempty"`
@@ -66,25 +67,18 @@ func missed(c Cause, best []step) *Cause {
 	return &c
 }
 
-// takes reports that the piece moved at i captures something it attacked on its
-// next move. Taking the piece that just blocked does not count.
-func takes(line []step, i int) bool {
-	if len(line) < i+3 || !line[i+2].capture() {
-		return false
+// described adds what was wrong with the lost piece to the counted material.
+func (c Cause) described() string {
+	how := map[string]string{Pin: "a pinned ", Trapped: "a trapped "}[c.Theme]
+	if rest, ok := strings.CutPrefix(c.Material, "a "+c.Piece); ok && how != "" {
+		return how + c.Piece + rest
 	}
-	from, to := line[i].move.S2(), line[i+2].move.S2()
-	return line[i+2].move.S1() == from && to != line[i+1].move.S2() && attacks(line[i].next.Board(), from, to)
+	return c.Material
 }
 
-// theme names the pattern at i, but only if that piece went on to profit.
-func theme(line []step, i int) string {
-	if !takes(line, i) {
-		return ""
-	}
-	if t := pattern(line[i].next.Board(), line[i].move.S2()); t != nil {
-		return t.Name
-	}
-	return ""
+// defender tells why a guarded piece could still be taken.
+func (c Cause) defender() string {
+	return map[string]string{Paralysed: " Its defender is pinned.", Overloaded: " Its defender is needed elsewhere."}[c.Theme]
 }
 
 // text words the reason. The flag reports that it already names the stronger
@@ -105,15 +99,30 @@ func (c Cause) text(side string) (string, bool) {
 	case MissedCheck:
 		return fmt.Sprintf("Misses %s, which attacks the king and %s at once.", c.Move, other), true
 	case LostMaterial:
-		switch {
-		case c.Material == "":
+		if c.Material == "" {
 			return "Loses a piece.", false
-		case strings.Contains(c.Material, " for "):
-			return "Loses " + c.Material + ".", false
 		}
-		return "Drops " + c.Material + ".", false
+		verb := "Drops "
+		if strings.Contains(c.Material, " for ") {
+			verb = "Loses "
+		}
+		switch c.Theme {
+		case Fork:
+			return fmt.Sprintf("Allows a fork on %s that wins %s.", c.At, c.Material), false
+		case Skewer, Discovery:
+			return fmt.Sprintf("Allows a %s that wins %s.", strings.ToLower(c.Theme), c.Material), false
+		case Undermined:
+			return fmt.Sprintf("Lets %s remove a defender and win %s.", opponent(side), c.Material), false
+		}
+		return verb + c.described() + "." + c.defender(), c.defender() != ""
 	case MissedMaterial:
-		return fmt.Sprintf("Misses %s, which wins %s.", c.Move, c.Material), true
+		switch c.Theme {
+		case Fork, Skewer, Discovery:
+			return fmt.Sprintf("Misses %s, which wins %s with a %s.", c.Move, c.Material, strings.ToLower(c.Theme)), true
+		case Undermined:
+			return fmt.Sprintf("Misses %s, which wins %s by removing a defender.", c.Move, c.Material), true
+		}
+		return fmt.Sprintf("Misses %s, which wins %s.%s", c.Move, c.described(), c.defender()), true
 	case WonLess:
 		return fmt.Sprintf("Wins %s, but %s wins more.", c.Material, c.Move), true
 	case RecapturedLess:

@@ -440,7 +440,7 @@ function playerRows(item,data){
    if(r?.side!==side)return
    const grade=r.objectiveLabel||r.label
    if(['Mistake','Blunder','Missed Win'].includes(grade))
-    errors.push({grade,ply,move:p.after,loss:r.expectedPointsLost,theme:r.tactic?.name})
+    errors.push({grade,ply,move:p.after,loss:r.expectedPointsLost,theme:r.cause?r.cause.theme:r.tactic?.name})
   })
   rows.push({item,name,side,opponent,outcome,errors,opening,accuracy:data.summary[key].accuracy})
  }
