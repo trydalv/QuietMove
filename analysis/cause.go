@@ -34,6 +34,8 @@ const (
 	MissedMaterial = "missed-material"
 	WonLess        = "won-less"
 	RecapturedLess = "recaptured-less"
+	MissedChase    = "missed-chase"
+	AllowedChase   = "allowed-chase"
 )
 
 // evidence is everything a rule may use as proof.
@@ -48,6 +50,8 @@ type evidence struct {
 // rules run in order of importance. The first proven one explains the move.
 var rules = []func(evidence) *Cause{
 	allowedMate, missedMate, pieceLostToCheck, pieceMissedByCheck, lostMaterial, wonLess, missedMaterial, lostPiece,
+	// Positional reasons come last, since a tactic is always the better one.
+	missedChase, allowedChase,
 }
 
 // cause returns nil when no rule can prove a reason.
@@ -185,6 +189,65 @@ func (e evidence) pawn(line []step, end int) bool {
 	return true
 }
 
+// missedChase finds a quiet move that would have driven a piece away.
+func missedChase(e evidence) *Cause {
+	target := chased(e.best, 0)
+	if target == chess.NoSquare || e.review.Loss < .1 || !e.peaceful(e.best) {
+		return nil
+	}
+	// The chance is not missed if the same move still comes.
+	for _, s := range e.played {
+		if s.move.String() == e.best[0].move.String() {
+			return nil
+		}
+	}
+	return e.missed(Cause{Kind: MissedChase, Piece: kindName(e.pos.Board().Piece(target).Type()), Square: target.String()})
+}
+
+// allowedChase finds a piece that is driven away because it just moved there,
+// or because it did not leave in time.
+func allowedChase(e evidence) *Cause {
+	target := chased(e.played, 1)
+	if target == chess.NoSquare || e.review.Loss < .1 || !e.peaceful(e.played) {
+		return nil
+	}
+	if target != e.played[0].move.S2() && target != e.best[0].move.S1() || chased(e.best, 1) != chess.NoSquare {
+		return nil
+	}
+	return e.punished(Cause{Kind: AllowedChase, Piece: kindName(e.played[0].next.Board().Piece(target).Type()), Square: target.String()})
+}
+
+// peaceful reports that a line is long enough to judge and never wins or loses
+// more than a pawn. Otherwise a tactic is the better explanation.
+func (e evidence) peaceful(line []step) bool {
+	if len(line) < 5 {
+		return false
+	}
+	for i := range line[:len(line)-1] {
+		if !line[i+1].capture() && e.after(line, i).big() {
+			return false
+		}
+	}
+	return true
+}
+
+// chased returns the square of a piece that the quiet move at i attacks with a
+// cheaper one, if that piece moves at once without taking the attacker.
+func chased(line []step, i int) chess.Square {
+	if len(line) < i+2 || line[i].capture() || line[i].move.HasTag(chess.Check) {
+		return chess.NoSquare
+	}
+	board, from, target := line[i].next.Board(), line[i].move.S2(), line[i+1].move.S1()
+	piece := board.Piece(target).Type()
+	if piece == chess.King || worth[board.Piece(from).Type()] >= worth[piece] || board.Piece(from).Type() == chess.King {
+		return chess.NoSquare
+	}
+	if !attacks(board, from, target) || line[i+1].move.S2() == from {
+		return chess.NoSquare
+	}
+	return target
+}
+
 func (e evidence) after(line []step, i int) swing {
 	return material(e.pos.Board(), line[i].next.Board(), e.pos.Turn())
 }
@@ -272,6 +335,10 @@ func (c Cause) text(side string) (string, bool) {
 		return fmt.Sprintf("Wins %s, but %s wins more.", c.Material, c.Move), true
 	case RecapturedLess:
 		return fmt.Sprintf("Recaptures, but %s wins more.", c.Move), true
+	case MissedChase:
+		return fmt.Sprintf("Misses %s, which chases the %s.", c.Move, c.Piece), true
+	case AllowedChase:
+		return fmt.Sprintf("Lets %s chase the %s with %s.", opponent(side), c.Piece, c.Move), false
 	}
 	return "", false
 }

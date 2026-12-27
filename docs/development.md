@@ -56,6 +56,7 @@ A `Cause` is saved as `cause` in each review. It holds a `kind`, and where known
 | `lost-to-check`, `missed-check` | A check that also wins a loose piece |
 | `lost-material`, `missed-material` | Material that the engine’s line wins and keeps |
 | `won-less`, `recaptured-less` | The move wins something, but another wins more |
+| `missed-chase`, `allowed-chase` | A cheaper piece drives another one away with a quiet move. Only for losses of 10% or more, and never when the line wins or loses more than a pawn, since that is a tactic |
 
 Material is compared only where the next move is no capture, since engine lines often stop in the middle of a trade. A single pawn needs more proof: the score falls by at least half a pawn, at most four quiet moves come before the capture, and the pawn cannot be taken back at once. This keeps gambits and pawns that are won back from being called mistakes.
 

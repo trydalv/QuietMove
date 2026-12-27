@@ -58,7 +58,14 @@ func TestCauses(t *testing.T) {
 	found, silent := map[string]bool{}, map[string]bool{}
 	for _, e := range examples {
 		t.Run(e.Name, func(t *testing.T) {
-			review := e.report(t).Positions[2].Review
+			r := e.report(t)
+			// An illegal move would silently cut the line short.
+			n, _ := r.narrator(2)
+			played, best := n.lines()
+			if len(played) != len(strings.Fields(e.Reply))+1 || len(best) != len(strings.Fields(e.Best)) {
+				t.Errorf("illegal move in %s or %s", numbered(played), numbered(best))
+			}
+			review := r.Positions[2].Review
 			cause := Cause{}
 			if review.Cause != nil {
 				cause = *review.Cause
@@ -81,7 +88,7 @@ func TestCauses(t *testing.T) {
 			silent[kind] = true
 		}
 	}
-	for _, kind := range []string{AllowedMate, MissedMate, LostToCheck, MissedCheck, LostMaterial, MissedMaterial, WonLess, RecapturedLess} {
+	for _, kind := range []string{AllowedMate, MissedMate, LostToCheck, MissedCheck, LostMaterial, MissedMaterial, WonLess, RecapturedLess, MissedChase, AllowedChase} {
 		if !found[kind] || !silent[kind] {
 			t.Errorf("%s needs an example and a counterexample", kind)
 		}
