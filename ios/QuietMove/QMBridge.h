@@ -5,4 +5,5 @@ char *QMPieces(void);
 char *QMReview(char *request);
 char *QMProgress(void);
 void QMCancel(void);
+void QMRest(int ms);
 void QMFree(char *text);

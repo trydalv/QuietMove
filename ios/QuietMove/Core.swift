@@ -122,6 +122,8 @@ enum Core {
 
     static func cancel() { QMCancel() }
 
+    static func rest(milliseconds: Int32) { QMRest(milliseconds) }
+
     /// Runs on its own queue because the call blocks until the review ends.
     static func review(_ request: ReviewRequest) async throws -> Review {
         let text = String(decoding: try JSONEncoder().encode(request), as: UTF8.self)

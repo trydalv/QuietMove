@@ -19,6 +19,7 @@ import (
 const (
 	maxPGN   = 1 << 20
 	maxPlies = 1000
+	maxRest  = 5 * time.Second
 )
 
 type Game struct {
@@ -78,6 +79,7 @@ type Core struct {
 	stop      context.CancelFunc
 	stoppedAt time.Time
 	progress  analysis.Progress
+	rest      time.Duration
 }
 
 func New(engine analysis.Engine) *Core { return &Core{engine: engine} }
@@ -96,6 +98,15 @@ func (c *Core) Cancel() {
 		c.stoppedAt = time.Now()
 		c.stop()
 	}
+}
+
+// SetRest pauses after each searched position so a hot phone can cool down.
+// Every search keeps its full budget, so grades and cached reviews still
+// apply. It takes effect at the next position of a running review.
+func (c *Core) SetRest(d time.Duration) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.rest = min(max(d, 0), maxRest)
 }
 
 func (c *Core) Review(req Request) (Review, error) {
@@ -125,7 +136,16 @@ func (c *Core) Review(req Request) (Review, error) {
 	report, hit, err := a.WithProgress(func(p analysis.Progress) {
 		c.mu.Lock()
 		c.progress = p
+		rest := c.rest
 		c.mu.Unlock()
+		// The finished position is already saved. Nothing follows the last one.
+		if rest == 0 || p.Done == 0 || p.Done == p.Total {
+			return
+		}
+		select {
+		case <-ctx.Done():
+		case <-time.After(rest):
+		}
 	}).Analyze(ctx, game.Positions)
 	out := Review{WallMS: time.Since(start).Milliseconds()}
 

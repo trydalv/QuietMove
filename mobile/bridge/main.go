@@ -11,6 +11,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"sync"
+	"time"
 	"unsafe"
 
 	"chessgif/mobile"
@@ -97,6 +98,15 @@ func QMProgress() *C.char {
 func QMCancel() {
 	if c, err := core(); err == nil {
 		c.Cancel()
+	}
+}
+
+// QMRest sets the pause between positions, in milliseconds.
+//
+//export QMRest
+func QMRest(ms C.int) {
+	if c, err := core(); err == nil {
+		c.SetRest(time.Duration(ms) * time.Millisecond)
 	}
 }
 

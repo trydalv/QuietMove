@@ -101,6 +101,10 @@ struct ReviewView: View {
 
     @ViewBuilder private var status: some View {
         if !model.message.isEmpty { Text(model.message).font(.footnote).foregroundStyle(.secondary) }
+        if model.runner.running, model.runner.rest > 0 {
+            Text(ProcessInfo.processInfo.isLowPowerModeEnabled ? "Working more slowly to save power." : "Working more slowly while the phone cools down.")
+                .font(.footnote).foregroundStyle(.secondary)
+        }
         HStack {
             if model.runner.running {
                 ProgressView(value: Double(model.runner.progress?.done ?? 0), total: Double(max(model.runner.progress?.total ?? 1, 1)))

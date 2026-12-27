@@ -70,6 +70,8 @@ The shared [checkpoint](../analysis/checkpoint.go) stores each finished position
 - [ ] Preserve draft, selected move and finished work after interruption.
 - [ ] Cancel obsolete searches, ignore stale results and retain the last evaluation during navigation. Reduce work under Low Power Mode and thermal pressure. Stop on suspension and memory pressure.
 
+The prototype rests between positions: 150 ms in Low Power Mode, 300 ms at serious heat and 1 s at critical heat. Searches keep their full budget, so grades and saved reviews are unaffected. Go tests cover the pause and cancelling during it. Its effect on a hot phone has not been measured.
+
 **Exit** — Interrupt both passes, restart, finish and compare against an uninterrupted deterministic run. No stale scores, busy idle engine or partial report marked complete.
 
 ### IP-11 · Estimate performance rating — after IP-04

@@ -99,7 +99,7 @@ final class Measurements {
         let result = try await withCache { try await runner.run(request(pgn, settings, $0)) }
         guard let report = result.report.value, !result.cancelled else { throw CoreError(message: "The review did not finish") }
         let depths = report.positions.filter { $0.bestMove != nil }.map(\.depth).sorted()
-        log("\(name): \(result.wallMS) ms, median depth \(depths.isEmpty ? 0 : depths[depths.count / 2]), peak memory \(Self.mb(runner.peakMemory)), heat \(Device.heat)")
+        log("\(name): \(result.wallMS) ms, median depth \(depths.isEmpty ? 0 : depths[depths.count / 2]), peak memory \(Self.mb(runner.peakMemory)), heat \(Device.heat)\(runner.rest > 0 ? ", resting \(runner.rest) ms" : "")")
         if lines.count(where: { $0.hasPrefix("Engine: ") }) == 0 {
             log("Engine: \(report.engine), \(report.engineFingerprint ?? "unknown build")")
         }

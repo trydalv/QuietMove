@@ -34,6 +34,16 @@ enum Device {
         }
     }
 
+    /// Pause between searched positions, in milliseconds. A balanced search
+    /// takes 150 ms, so this sets how much of the time the engine works.
+    static var rest: Int32 {
+        switch ProcessInfo.processInfo.thermalState {
+        case .critical: 1000
+        case .serious: 300
+        default: ProcessInfo.processInfo.isLowPowerModeEnabled ? 150 : 0
+        }
+    }
+
     @MainActor static var battery: String {
         UIDevice.current.isBatteryMonitoringEnabled = true
         let level = UIDevice.current.batteryLevel
