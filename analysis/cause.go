@@ -33,6 +33,9 @@ const (
 	MissedMaterial = "missed-material"
 	WonLess        = "won-less"
 	RecapturedLess = "recaptured-less"
+
+	AllowedPromotion = "allowed-promotion"
+	MissedPromotion  = "missed-promotion"
 )
 
 // cause returns a forced mate, or else the counted reason that the engine
@@ -115,6 +118,13 @@ func (c Cause) text(side string) (string, bool) {
 		return fmt.Sprintf("Wins %s, but %s wins more.", c.Material, c.Move), true
 	case RecapturedLess:
 		return fmt.Sprintf("Recaptures, but %s wins more.", c.Move), true
+	case AllowedPromotion:
+		return fmt.Sprintf("Lets %s promote a pawn on %s.", opponent(side), c.Square), false
+	case MissedPromotion:
+		if c.From == c.Square && strings.Contains(c.Move, "=") {
+			return fmt.Sprintf("Misses %s.", c.Move), true
+		}
+		return fmt.Sprintf("Misses %s, after which a pawn promotes on %s.", c.Move, c.Square), true
 	}
 	return "", false
 }

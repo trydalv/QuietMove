@@ -63,15 +63,16 @@ func TestSolver(t *testing.T) {
 		{"promotion", "8/P6k/8/8/8/8/8/K7 w - - 0 1", "", 1, 8, "a7a8q"},
 		{"en passant", "4k3/8/8/3pP3/8/8/8/4K3 w - d6 0 1", "", 1, 1, "e5d6"},
 	} {
-		r, err := run(tt.fen, tt.played, tt.depth)
+		all, err := run(tt.fen, tt.played, tt.depth)
 		if err != nil {
 			t.Fatal(tt.name, err)
 		}
+		r := all[tt.depth-1]
 		if r.Gain != tt.gain || tt.first != "" && (len(r.Line) == 0 || r.Line[0] != tt.first) {
 			t.Errorf("%s: gain %d by %v, want %d by %s", tt.name, r.Gain, r.Line, tt.gain, tt.first)
 		}
 		again, _ := run(tt.fen, tt.played, tt.depth)
-		if !reflect.DeepEqual(r, again) {
+		if !reflect.DeepEqual(all, again) {
 			t.Errorf("%s: two runs differ", tt.name)
 		}
 	}
@@ -84,5 +85,47 @@ func TestSolver(t *testing.T) {
 		if _, err := After("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1", m, 2); err == nil {
 			t.Errorf("accepted %s", m)
 		}
+	}
+}
+
+func TestRunner(t *testing.T) {
+	for _, tt := range []struct{ name, fen, want string }{
+		{"outside the square", "8/8/8/2k5/7P/8/8/K7 w - - 0 1", "h8"},
+		{"the king steps into the square", "8/8/8/2k5/7P/8/8/K7 b - - 0 1", ""},
+		{"inside the square", "8/8/8/3k4/7P/8/8/K7 w - - 0 1", ""},
+		{"two steps from home", "8/8/8/1k6/8/8/7P/K7 w - - 0 1", "h8"},
+		{"for Black", "k7/8/8/7p/2K5/8/8/8 b - - 0 1", "h1"},
+		{"own king in the way", "7K/8/8/k6P/8/8/8/8 w - - 0 1", ""},
+		{"an enemy pawn guards the path", "8/6p1/8/k6P/8/8/8/K7 w - - 0 1", ""},
+		{"an enemy piece can stop it", "8/8/8/k6P/8/8/8/K6n w - - 0 1", ""},
+		{"both sides have one", "8/8/8/7P/p7/8/8/5k1K w - - 0 1", ""},
+	} {
+		b, err := parse(tt.fen)
+		if err != nil {
+			t.Fatal(tt.name, err)
+		}
+		got := ""
+		if side, at := b.runner(); side != 0 {
+			got = name(at)
+		}
+		if got != tt.want {
+			t.Errorf("%s: %q, want %q", tt.name, got, tt.want)
+		}
+	}
+	all, err := After("8/8/p7/6K1/2k4P/1p6/1P6/8 b - - 1 46", "c4d3", 1)
+	if err != nil || all[0].Runner != "h8" || all[0].Gain != 8 {
+		t.Errorf("%+v %v", all, err)
+	}
+}
+
+// Wide positions stop early instead of taking seconds.
+func TestEffortIsBounded(t *testing.T) {
+	const wide = "r3k2r/p1ppqpb1/bn2pnp1/3PN3/1p2P3/2N2Q1p/PPPBBPPP/R3K2R w KQkq - 0 1"
+	all, err := Best(wide, 20)
+	if err != nil || len(all) == 0 || len(all) == 20 {
+		t.Fatal(len(all), err)
+	}
+	if len(all) > 1 && all[len(all)-2].Nodes >= enough {
+		t.Error("searched on after the limit")
 	}
 }

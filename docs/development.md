@@ -69,7 +69,7 @@ Three complete reviews took 18.8 s instead of 44.3 s, on one core instead of two
 
 ## Reasons for costly moves
 
-[solver](../solver) finds material by looking four half-moves ahead and playing out all captures. It counts pieces and judges nothing else, so it is small, needs no engine and always gives the same answer. [claim.go](../analysis/claim.go) turns its result into a reason. [narrate.go](../analysis/narrate.go) and `Cause.text` word it. Keep these apart, so that the same reason can be counted, translated or turned into a hint.
+[solver](../solver) finds material by looking a few half-moves ahead and playing out all captures. It counts pieces and judges nothing else, so it is small, needs no engine and always gives the same answer. It looks four half-moves ahead, six with one or two pieces left and eight with only pawns. A pawn that reaches the seventh rank adds one more. A passed pawn counts as a queen once the enemy has only a king that cannot catch it, the rule of the square. If both sides have such a pawn, neither counts. [claim.go](../analysis/claim.go) turns its result into a reason. [narrate.go](../analysis/narrate.go) and `Cause.text` word it. Keep these apart, so that the same reason can be counted, translated or turned into a hint.
 
 A move gets a counted reason when all of these hold:
 
@@ -78,7 +78,18 @@ A move gets a counted reason when all of these hold:
 - The engine agrees that the move behind it is within 5% of the best. This rejects a pawn that can be taken but should not be.
 - For more than a pawn, the score falls by at least one pawn.
 
-Engine lines are shown but never prove a reason. Earlier rules that read material and chased pieces from them were removed. Their reasons matched a deeper search in 18 of 26 cases, and Caissa’s in 16 of 34. Two engines never agreed on a chased piece. Counted reasons were the same for Stockfish and Caissa on 24 of the 25 moves that both found costly. Looking five half-moves ahead found no more reasons.
+Engine lines are shown but never prove a reason. Earlier rules that read material and chased pieces from them were removed. Their reasons matched a deeper search in 18 of 26 cases, and Caissa’s in 16 of 34. Two engines never agreed on a chased piece. Counted reasons were the same for Stockfish and Caissa on 25 of 26 moves that both found costly. Looking five half-moves ahead in full positions found no more reasons there.
+
+Puzzles test the counting on its own, since each one starts with a known mistake and its punishment. The sample below was not used for tuning. It holds 7,499 [Lichess puzzles](https://database.lichess.org/#puzzles) (CC0) without a mate and ran without an engine.
+
+| Puzzles | Reason found | Of those, right punishing move |
+| --- | --- | --- |
+| All | 63% | 93% |
+| Promotion | 62% | 93% |
+| Advanced pawn | 56% | 92% |
+| Quiet move | 34% | 82% |
+
+Puzzles always have a clear punishment, so ordinary games have a smaller share. Counting takes about 20 ms per costly move, and in the slowest puzzle 0.7 s.
 
 A `Cause` is saved as `cause` in each review. It holds a `kind`, and where known the pattern (`theme`), the decisive move, the piece, its square, the material and the counted `line`. Moves without a proven reason have no `cause`. Reviews saved in the desktop library before this was added lack it until the game is analyzed again.
 
@@ -88,6 +99,7 @@ A `Cause` is saved as `cause` in each review. It holds a `kind`, and where known
 | `lost-to-check`, `missed-check` | A check that also attacks a loose piece |
 | `lost-material`, `missed-material` | Material that can be counted on the board |
 | `won-less`, `recaptured-less` | The move wins something, but another wins more |
+| `allowed-promotion`, `missed-promotion` | A pawn promotes and the new piece survives, or nobody can catch the pawn. A new piece that is taken at once counts as material instead |
 
 To add a reason:
 

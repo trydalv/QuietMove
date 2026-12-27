@@ -27,7 +27,9 @@ type board struct {
 	castle uint8
 	ep     int // Square behind a pawn that just moved two steps, or -1.
 	kings  [2]int
-	mat    int // White's material minus Black's.
+	mat    int    // White's material minus Black's.
+	men    [2]int // Pieces other than kings and pawns.
+	hash   uint64
 }
 
 type move struct {
@@ -40,6 +42,8 @@ type undo struct {
 	captured int8
 	castle   uint8
 	ep, mat  int
+	men      [2]int
+	hash     uint64
 }
 
 const (
@@ -55,6 +59,53 @@ var (
 	bishopSteps = kingSteps[4:]
 	rookSteps   = kingSteps[:4]
 )
+
+// Fixed keys, so that every run is the same.
+var (
+	pieceKeys [13][128]uint64 // Indexed by piece plus king.
+	stateKeys [16 + 128 + 1]uint64
+)
+
+func init() {
+	seed := uint64(0x9e3779b97f4a7c15)
+	next := func() uint64 {
+		seed ^= seed << 13
+		seed ^= seed >> 7
+		seed ^= seed << 17
+		return seed
+	}
+	for p := range pieceKeys {
+		for s := range pieceKeys[p] {
+			pieceKeys[p][s] = next()
+		}
+	}
+	for i := range stateKeys {
+		stateKeys[i] = next()
+	}
+}
+
+// state covers what the pieces do not show.
+func (b *board) state() uint64 {
+	k := stateKeys[b.castle]
+	if b.ep >= 0 {
+		k ^= stateKeys[16+b.ep]
+	}
+	if b.side < 0 {
+		k ^= stateKeys[16+128]
+	}
+	return k
+}
+
+// put changes a square and keeps the hash in step.
+func (b *board) put(s int, p int8) {
+	if old := b.sq[s]; old != 0 {
+		b.hash ^= pieceKeys[old+king][s]
+	}
+	if p != 0 {
+		b.hash ^= pieceKeys[p+king][s]
+	}
+	b.sq[s] = p
+}
 
 func index(side int8) int {
 	if side > 0 {
@@ -92,7 +143,10 @@ func parse(fen string) (*board, error) {
 			if c >= 'a' {
 				kind = -kind
 			}
-			b.sq[s] = kind
+			b.put(s, kind)
+			if k := abs(kind); k > pawn && k < king {
+				b.men[index(kind)]++
+			}
 			if abs(kind) == king {
 				b.kings[index(kind)] = s
 			}
@@ -262,23 +316,28 @@ func (b *board) castling(out []move, s int) []move {
 // play makes a pseudolegal move and reports whether it was legal. The caller
 // must take it back either way.
 func (b *board) play(m move) (undo, bool) {
-	u := undo{b.sq[m.to], b.castle, b.ep, b.mat}
+	u := undo{b.sq[m.to], b.castle, b.ep, b.mat, b.men, b.hash}
 	p := b.sq[m.from]
-	b.sq[m.from], b.sq[m.to] = 0, p
+	b.put(m.from, 0)
+	b.put(m.to, p)
 	b.ep = -1
 	side := int(b.side)
 	if u.captured != 0 {
 		b.mat += side * worth[abs(u.captured)]
+		if abs(u.captured) > pawn {
+			b.men[index(-b.side)]--
+		}
 	}
 	switch abs(p) {
 	case pawn:
 		if m.ep {
-			b.sq[m.to-side*16] = 0
+			b.put(m.to-side*16, 0)
 			b.mat += side
 		}
 		if m.promo != 0 {
-			b.sq[m.to] = b.side * m.promo
+			b.put(m.to, b.side*m.promo)
 			b.mat += side * (worth[m.promo] - 1)
+			b.men[index(b.side)]++
 		}
 		if d := m.to - m.from; d == 32 || d == -32 {
 			b.ep = m.from + d/2
@@ -287,9 +346,11 @@ func (b *board) play(m move) (undo, bool) {
 		b.kings[index(b.side)] = m.to
 		switch m.to - m.from {
 		case 2:
-			b.sq[m.to-1], b.sq[m.to+1] = b.sq[m.to+1], 0
+			b.put(m.to-1, b.sq[m.to+1])
+			b.put(m.to+1, 0)
 		case -2:
-			b.sq[m.to+1], b.sq[m.to-2] = b.sq[m.to-2], 0
+			b.put(m.to+1, b.sq[m.to-2])
+			b.put(m.to-2, 0)
 		}
 	}
 	b.castle &^= rights(m.from) | rights(m.to)
@@ -335,14 +396,90 @@ func (b *board) back(m move, u undo) {
 			b.sq[m.to-2], b.sq[m.to+1] = b.sq[m.to+1], 0
 		}
 	}
-	b.castle, b.ep, b.mat = u.castle, u.ep, u.mat
+	b.castle, b.ep, b.mat, b.men, b.hash = u.castle, u.ep, u.mat, u.men, u.hash
 }
 
+func name(s int) string { return string([]byte{'a' + byte(s&7), '1' + byte(s>>4)}) }
+
 func (m move) String() string {
-	name := func(s int) string { return string([]byte{'a' + byte(s&7), '1' + byte(s>>4)}) }
 	out := name(m.from) + name(m.to)
 	if m.promo != 0 {
 		out += string("  nbrq"[m.promo])
 	}
 	return out
+}
+
+// near reports that the move just played put a pawn one step from promotion.
+func (b *board) near(m move) bool {
+	rank := m.to >> 4
+	return b.sq[m.to] == pawn && rank == 6 || b.sq[m.to] == -pawn && rank == 1
+}
+
+// runner finds a passed pawn that promotes because the enemy has only a king,
+// which is too far away to catch it. It returns the side and the square where
+// the pawn promotes, or side zero if neither or both have one.
+func (b *board) runner() (int8, int) {
+	var found int8
+	square := 0
+	for _, side := range []int8{1, -1} {
+		if b.men[index(-side)] > 0 {
+			continue
+		}
+		up, last, home := 16, 7, 1
+		if side < 0 {
+			up, last, home = -16, 0, 6
+		}
+		target, king := -1, b.kings[index(-side)]
+		for s := 0; s < 128; s++ {
+			if s&0x88 != 0 || b.sq[s] != side*pawn {
+				continue
+			}
+			end := last*16 + s&7
+			steps := max(end>>4-s>>4, s>>4-end>>4)
+			if s>>4 == home {
+				steps--
+			}
+			away := max(king>>4-end>>4, end>>4-king>>4, king&7-end&7, end&7-king&7)
+			if b.side != side {
+				away--
+			}
+			if away > steps && b.free(s, up, side) {
+				target = end
+				break
+			}
+		}
+		if target < 0 {
+			continue
+		}
+		if found != 0 {
+			return 0, 0
+		}
+		found, square = side, target
+	}
+	return found, square
+}
+
+// free reports that nothing stands in front of a pawn and that no enemy pawn
+// can stop or take it on the way.
+func (b *board) free(s, up int, side int8) bool {
+	for t := s + up; t&0x88 == 0; t += up {
+		if b.sq[t] != 0 {
+			return false
+		}
+		for _, d := range []int{-1, 1} {
+			if u := t + d; u&0x88 == 0 && b.sq[u] == -side*pawn {
+				return false
+			}
+		}
+	}
+	return true
+}
+
+// Pieces counts everything but kings and pawns, or returns -1 for a bad FEN.
+func Pieces(fen string) int {
+	b, err := parse(fen)
+	if err != nil {
+		return -1
+	}
+	return b.men[0] + b.men[1]
 }
