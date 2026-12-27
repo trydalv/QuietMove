@@ -32,7 +32,8 @@ type Settings struct {
 	Threads int `json:"threads"`
 	HashMB  int `json:"hashMB"`
 	Millis  int `json:"milliseconds"`
-	// Nodes replaces the time limit with a repeatable amount of work.
+	// Nodes replaces the time limit of a review with a repeatable amount of
+	// work. Use one thread, since several make a search vary again.
 	Nodes int `json:"nodes,omitempty"`
 }
 type Report struct {
@@ -50,39 +51,43 @@ type Progress struct {
 	Total int    `json:"total"`
 }
 
-func evaluate(ctx context.Context, engine Engine, cfg Settings, positions []Position, compare []bool, notify func(Progress), resume *checkpoint) (Report, error) {
+func evaluate(ctx context.Context, engine Engine, cfg Settings, p pass, notify func(Progress), resume *checkpoint) (Report, error) {
 	r := Report{Settings: cfg, Perspective: "White (W/D/L per 1000)"}
-	progress := Progress{Phase: "positions", Total: len(positions)}
-	if compare != nil {
-		progress = Progress{Phase: "comparisons"}
-		for _, selected := range compare {
-			if selected {
-				progress.Total++
-			}
+	progress := Progress{Phase: "positions"}
+	if p.name != "" {
+		progress.Phase = p.name
+	}
+	for i := range p.targets {
+		if !p.skips(i) {
+			progress.Total++
 		}
 	}
-	session, err := engine.OpenReview(ctx, cfg, compare != nil)
+	history := p.history
+	if history == nil {
+		history = func(i int) []Position { return p.targets[: i+1 : i+1] }
+	}
+	session, err := engine.OpenReview(ctx, cfg, p.pair)
 	if err != nil {
 		return r, err
 	}
 	defer session.Close()
 	r.Engine = session.Name()
-	saved := resume.load(r.Engine, cfg, positions, compare)
+	saved := resume.load(r.Engine, cfg, p)
 	for i := range saved {
-		if compare == nil || compare[i] {
+		if !p.skips(i) {
 			progress.Done++
 		}
 	}
 	if notify != nil {
 		notify(progress)
 	}
-	for i, pos := range positions {
+	for i, pos := range p.targets {
 		if err := ctx.Err(); err != nil {
 			return r, err
 		}
 		e := Evaluation{Position: pos}
 		searched := false
-		if compare != nil && !compare[i] {
+		if p.skips(i) {
 			r.Positions = append(r.Positions, e)
 			continue
 		}
@@ -106,7 +111,7 @@ func evaluate(ctx context.Context, engine Engine, cfg Settings, positions []Posi
 				e.Score, e.Best, e.PV, e.Comparison = saved[i].Score, saved[i].Best, saved[i].PV, saved[i].Comparison
 				break
 			}
-			line, pair, err := session.Evaluate(positions[: i+1 : i+1])
+			line, pair, err := session.Evaluate(history(i))
 			if err != nil {
 				return r, fmt.Errorf("position %d: %w", i, err)
 			}

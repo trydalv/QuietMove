@@ -40,32 +40,61 @@ Before promoting a beta, launch from Start or Applications, load a PGN, save a G
 
 The Wails window serves embedded assets and calls Go handlers in process. No TCP listener is started. The UI uses Wails streams for analysis, variations, live games and GIFs so intermediate updates and cancellation work across WebView implementations. The native save dialog chooses export paths. The app’s WebView profile stores games, notes and preferences separately from the engine cache.
 
-Live analysis and GIF encoding have separate capacity. A review allows three minutes plus one second per position. Balanced analysis uses two threads, 64 MiB hash and 200 ms per position. Selected positions get a second 600 ms search with two candidate moves. The extra results are saved separately alongside the original analysis. Reports include engine metadata and positions in `cache/<hash>/analysis.json`. Changing GIF options reuses the same analysis. Oldest reports are evicted above 256 MiB. Each finished position also updates a `.partial.json` [checkpoint](../analysis/checkpoint.go) beside the report. An interrupted pass resumes only for the same engine, settings and positions, and the checkpoint is removed once the pass completes.
+Live analysis and GIF encoding have separate capacity. A review allows three minutes plus one second per position. A review runs in rounds that spend more on fewer positions, described under [search rounds](#search-rounds). Reports include engine metadata and positions in `cache/<hash>/analysis.json`. Changing GIF options reuses the same analysis. Oldest reports are evicted above 256 MiB. Each finished position also updates a `.partial.json` [checkpoint](../analysis/checkpoint.go) beside the report. An interrupted pass resumes only for the same engine, settings and positions, and the checkpoint is removed once the pass completes.
 
 For the optional Stockfish integration test on Windows, set `$env:STOCKFISH_TEST=(Resolve-Path engines/stockfish-18.exe).Path` before running `go test -tags purego ./...`.
 
+## Search rounds
+
+`Analyze` in [advanced.go](../analysis/advanced.go) grades a game in four rounds. Balanced analysis uses one thread, 16 MiB hash and 25,000 nodes.
+
+| Round | Positions | Budget |
+| --- | --- | --- |
+| First look | All | 25,000 nodes |
+| `closer` | Around moves that seem to cost 3% or more, about a quarter | 100,000 nodes |
+| `comparisons` | Where the second-best move could change the grade | 75,000 nodes, two candidate moves |
+| `claims` | Counted reasons that name another move than the engine, about one a game | 25,000 nodes |
+
+Each search starts from a clean state, so its result depends only on the engine, the budget and the moves so far. A review therefore repeats exactly, also after an interruption, and results could be computed in advance. Use one thread, since several make a search vary again. Without `Nodes` a review is timed, skips the closer look and varies between runs. Exploring a position is always timed.
+
+Measured on Windows on 2026-12-27 with 667 moves from nine games. The reference is Stockfish 18 at 600,000 nodes, itself not perfect.
+
+| Stockfish 18 | Same mistakes | Only here | Only in the reference | Loss off by more than 10% |
+| --- | --- | --- | --- | --- |
+| Before, 200 ms on two threads | 60 | 11 | 11 | 14 |
+| 25,000 nodes | 59 | 18 | 12 | 26 |
+| 25,000 nodes and a closer look | 59 | 8 | 12 | 13 |
+
+Three complete reviews took 18.8 s instead of 44.3 s, on one core instead of two.
+
 ## Reasons for costly moves
 
-[cause.go](../analysis/cause.go) decides why a move was costly. [narrate.go](../analysis/narrate.go) words it. Keep the two apart, so that the same reason can be counted, translated or turned into a hint.
+[solver](../solver) finds material by looking four half-moves ahead and playing out all captures. It counts pieces and judges nothing else, so it is small, needs no engine and always gives the same answer. [claim.go](../analysis/claim.go) turns its result into a reason. [narrate.go](../analysis/narrate.go) and `Cause.text` word it. Keep these apart, so that the same reason can be counted, translated or turned into a hint.
 
-A `Cause` is saved as `cause` in each review. It holds a `kind`, and where known the pattern (`theme`), the decisive move, the piece, its square and the material. Moves without a proven reason have no `cause`. Reviews saved in the desktop library before this was added lack it until the game is analyzed again.
+A move gets a counted reason when all of these hold:
+
+- It is costly, and no forced mate explains it.
+- It wins less or loses more material than the best line, and looking further does not change that.
+- The engine agrees that the move behind it is within 5% of the best. This rejects a pawn that can be taken but should not be.
+- For more than a pawn, the score falls by at least one pawn.
+
+Engine lines are shown but never prove a reason. Earlier rules that read material and chased pieces from them were removed. Their reasons matched a deeper search in 18 of 26 cases, and Caissa’s in 16 of 34. Two engines never agreed on a chased piece. Counted reasons were the same for Stockfish and Caissa on 24 of the 25 moves that both found costly. Looking five half-moves ahead found no more reasons.
+
+A `Cause` is saved as `cause` in each review. It holds a `kind`, and where known the pattern (`theme`), the decisive move, the piece, its square, the material and the counted `line`. Moves without a proven reason have no `cause`. Reviews saved in the desktop library before this was added lack it until the game is analyzed again.
 
 | Kind | Meaning |
 | --- | --- |
-| `allowed-mate`, `missed-mate` | A forced mate against or for the player |
-| `lost-to-check`, `missed-check` | A check that also wins a loose piece |
-| `lost-material`, `missed-material` | Material that the engine’s line wins and keeps |
+| `allowed-mate`, `missed-mate` | A forced mate against or for the player, from the engine’s score |
+| `lost-to-check`, `missed-check` | A check that also attacks a loose piece |
+| `lost-material`, `missed-material` | Material that can be counted on the board |
 | `won-less`, `recaptured-less` | The move wins something, but another wins more |
-| `missed-chase`, `allowed-chase` | A cheaper piece drives another one away with a quiet move. Only for losses of 10% or more, and never when the line wins or loses more than a pawn, since that is a tactic |
-
-Material is compared only where the next move is no capture, since engine lines often stop in the middle of a trade. A single pawn needs more proof: the score falls by at least half a pawn, at most four quiet moves come before the capture, and the pawn cannot be taken back at once. This keeps gambits and pawns that are won back from being called mistakes.
 
 To add a reason:
 
-1. Write a rule that returns a `Cause` only when the board, the line and the score prove it. When in doubt return nil.
-2. Place it in `rules`, which run in order of importance. The first match is used.
+1. Find it on the board without an engine line, and let the engine confirm it. When in doubt return nil.
+2. Measure it with Stockfish and Caissa. A reason that only one of them supports is not ready.
 3. Add its wording to `Cause.text`. One point, neutral voice, no scores and nothing that the board or badge already shows.
-4. Add positions to [causes.json](../analysis/testdata/causes.json), with at least one where it applies (`kind`) and one that looks similar but must stay silent (`never`). List the kind in `TestCauses`, which fails without both.
+4. Add positions to [causes.json](../analysis/testdata/causes.json), with at least one where it applies (`kind`) and one that looks similar but must stay silent (`never`). Set `unsound` when the engine rejects the counted move. List the kind in `TestCauses`, which fails without both.
 
 Never change the meaning of an existing kind, since saved reviews use it. When someone reports a wrong or weak explanation, add that position to the examples before fixing it.
 

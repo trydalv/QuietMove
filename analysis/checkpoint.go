@@ -21,7 +21,7 @@ func newCheckpoint(dir, report, fingerprint string) *checkpoint {
 
 // load returns the saved leading positions, or nil unless every one of them
 // still belongs to this exact search and passes the live result checks.
-func (c *checkpoint) load(engine string, cfg Settings, positions []Position, compare []bool) []Evaluation {
+func (c *checkpoint) load(engine string, cfg Settings, p pass) []Evaluation {
 	if c.path == "" {
 		return nil
 	}
@@ -31,14 +31,14 @@ func (c *checkpoint) load(engine string, cfg Settings, positions []Position, com
 	}
 	var r Report
 	if json.Unmarshal(data, &r) != nil || r.Engine != engine || r.EngineFingerprint != c.fingerprint ||
-		r.Settings != cfg || len(r.Positions) > len(positions) {
+		r.Settings != cfg || len(r.Positions) > len(p.targets) {
 		return nil
 	}
 	for i, e := range r.Positions {
-		if e.Position != positions[i] {
+		if e.Position != p.targets[i] {
 			return nil
 		}
-		if e.Terminal != "" || compare != nil && !compare[i] {
+		if e.Terminal != "" || p.skips(i) {
 			continue
 		}
 		if validateResult(e.Position, Line{Score: e.Score, Move: e.Best, PV: e.PV}, e.Comparison) != nil {

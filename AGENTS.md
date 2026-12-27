@@ -22,7 +22,7 @@ Only one agent edits this working tree at a time. Agents working in parallel nee
 ## Checks
 
 ```sh
-gofmt -l analysis cmd internal mobile replay scripts *.go
+gofmt -l analysis cmd internal mobile replay scripts solver *.go
 go vet -tags purego ./...
 CGO_ENABLED=0 go test -tags purego ./...
 GOOS=ios GOARCH=arm64 CGO_ENABLED=0 go build ./analysis ./replay ./mobile
@@ -35,7 +35,8 @@ Set `STOCKFISH_TEST` and `QUIETMOVE_BROWSER` to absolute executable paths to inc
 ## Rules
 
 - Keep the desktop app working at every step. Stockfish stays the desktop default.
-- `analysis` and `replay` must keep compiling for iOS. Grading code must not assume a subprocess or a filesystem.
+- `analysis`, `solver` and `replay` must keep compiling for iOS. Grading code must not assume a subprocess or a filesystem.
+- Reviews use fixed node budgets and one thread, so that they repeat exactly. Do not go back to timed searches for grades or reasons.
 - Bump `gradingVersion` in `analysis/advanced.go` when grading rules change. Never reuse cached searches across engines, models or settings.
 - The iPhone app has no server, account, tracking, runtime download or listening socket.
 - Do not link Stockfish (GPLv3) into the iPhone app. Record licenses in `THIRD_PARTY.md`.

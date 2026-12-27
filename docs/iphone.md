@@ -48,6 +48,8 @@ Measured on 2026-12-27 on one iPhone 17 Pro Max (`iPhone18,2`) with iOS 26.6.2, 
 | 56 reviews over 10 minutes | peak memory rose from 142 to 151 MB, heat went from nominal to fair in round 30, battery 95% to 90% | |
 | Download, unsigned package | 44 MB | under 120 MB |
 
+These measurements predate the current default of 25,000 nodes with a closer look at suspicious moves, described under [search rounds](development.md#search-rounds). It is expected to take well under the timed 10.5 s, but has not run on a phone.
+
 Timed reviews take the same time on any phone, so their steady duration does not rule out throttling. The search depth also stayed at 15 to 16. Launch was measured once per run and may not have been cold. This is a recent high-end phone and says nothing about the smallest supported device. App switching and an older phone are still untested.
 
 In airplane mode the same checks passed on the same phone, and a finished review reopened from the cache. A second 10-minute run started warm, at fair heat. It completed 57 reviews, reached **serious** heat in round 48 and used 90% to 85% battery. Median depth stayed at 15 to 16. Reducing work under thermal pressure, planned in IP-04, is therefore required before release.

@@ -56,7 +56,7 @@ func TestReviewStream(t *testing.T) {
 					t.Fatal(item.Progress)
 				}
 				done = item.Done
-			} else if item.Phase != "comparisons" || item.Done > item.Total || done != 4 {
+			} else if item.Done > item.Total || done != 4 {
 				t.Fatal(lines.Text())
 			}
 		}

@@ -22,11 +22,10 @@ func narrate(r *Report) {
 			continue
 		}
 		if played, best := n.lines(); len(played) > 0 && len(best) > 0 {
-			n.review.Reason, n.review.Detail = n.text(played, best), n.detail(played, best)
-			n.review.Cause = nil
 			if n.costly() && n.after.Terminal == "" {
 				n.review.Cause = n.cause(played, best)
 			}
+			n.review.Reason, n.review.Detail = n.text(played, best), n.detail(played, best)
 		}
 	}
 }
@@ -96,7 +95,7 @@ func (n narrator) text(played, best []step) string {
 	case n.review.Label == "Brilliant":
 		return n.sacrifice(played)
 	case n.costly():
-		text, complete := n.cost(played, best)
+		text, complete := n.cost()
 		if complete {
 			return text
 		}
@@ -140,9 +139,9 @@ func (n narrator) offer(played []step) string {
 
 // cost says what a poor move gives away, from its proven cause if there is one.
 // The flag reports that the text is complete without naming the stronger move.
-func (n narrator) cost(played, best []step) (string, bool) {
-	if c := n.cause(played, best); c != nil {
-		return c.text(n.review.Side)
+func (n narrator) cost() (string, bool) {
+	if n.review.Cause != nil {
+		return n.review.Cause.text(n.review.Side)
 	}
 	return n.shift(), false
 }
@@ -320,6 +319,9 @@ func (n narrator) detail(played, best []step) string {
 			lines = append(lines, "Expected: "+numbered(played[1:min(end, len(played))])+".")
 		}
 		lines = append(lines, "Stronger: "+numbered(best[:min(5, len(best))])+".")
+		if c := n.review.Cause; c != nil && c.Line != "" {
+			lines = append(lines, "Material: "+c.Line+".")
+		}
 	} else if n.after.Move != n.before.Best && n.review.Label != "Forced" {
 		lines = append(lines, "The engine slightly prefers "+best[0].san+".")
 	}
@@ -329,17 +331,6 @@ func (n narrator) detail(played, best []step) string {
 		}
 	}
 	return strings.Join(lines, "\n")
-}
-
-// dropped is the fall in centipawns for the player who moved.
-func (n narrator) dropped() int {
-	if n.before.Unit != "cp" || n.after.Unit != "cp" {
-		return 0
-	}
-	if n.review.Side == "Black" {
-		return n.after.Value - n.before.Value
-	}
-	return n.before.Value - n.after.Value
 }
 
 // mate returns moves to mate for the player who moved, negative if against.
@@ -501,12 +492,25 @@ func material(from, to *chess.Board, side chess.Color) swing {
 		return pieces
 	}
 	was, now := count(from), count(to)
+	changes := map[chess.PieceType]int{}
+	for kind := range worth {
+		mine, theirs := chess.NewPiece(kind, side), chess.NewPiece(kind, side.Other())
+		changes[kind] = was[theirs] - now[theirs] - (was[mine] - now[mine])
+	}
+	// A bishop for a knight is an even trade and not worth a mention.
+	for changes[chess.Bishop]*changes[chess.Knight] < 0 {
+		up := 1
+		if changes[chess.Bishop] > 0 {
+			up = -1
+		}
+		changes[chess.Bishop] += up
+		changes[chess.Knight] -= up
+	}
 	var net int
 	var lost, won []string
 	piece := map[bool]string{}
 	for _, kind := range []chess.PieceType{chess.Queen, chess.Rook, chess.Bishop, chess.Knight, chess.Pawn} {
-		mine, theirs := chess.NewPiece(kind, side), chess.NewPiece(kind, side.Other())
-		change := was[theirs] - now[theirs] - (was[mine] - now[mine])
+		change := changes[kind]
 		net += change * worth[kind]
 		if change != 0 && piece[change > 0] == "" {
 			piece[change > 0] = kindName(kind)

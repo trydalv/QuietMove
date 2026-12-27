@@ -19,7 +19,9 @@ func DefaultEnginePath() string {
 	return "engines/stockfish-18"
 }
 
-func Balanced() Settings { return Settings{Threads: 2, HashMB: 64, Millis: 200} }
+// Balanced repeats exactly: one thread and a fixed number of nodes give the
+// same review on every computer. Millis only applies to exploring a position.
+func Balanced() Settings { return Settings{Threads: 1, HashMB: 16, Millis: 200, Nodes: 25000} }
 
 type Analyzer struct {
 	engine      Engine
@@ -58,31 +60,46 @@ func New(path, dir string, cfg Settings) (*Analyzer, error) {
 
 // The cache key deliberately excludes visual options and PGN annotations.
 func (a *Analyzer) Run(ctx context.Context, positions []Position) (Report, bool, error) {
-	return a.cached(ctx, positions, nil)
+	return a.cached(ctx, positions, pass{targets: positions})
 }
 
-func (a *Analyzer) cached(ctx context.Context, positions []Position, compare []bool) (Report, bool, error) {
+// pass is one round of searches over a game. The first covers all positions.
+// Later ones have a name and look at a few positions with another budget.
+type pass struct {
+	name    string
+	key     string // Tells passes with the same name apart.
+	scale   int    // Multiplies the budget. Zero leaves it unchanged.
+	pair    bool   // Compare the two best moves.
+	targets []Position
+	pick    []bool // Targets to search, or nil for all of them.
+	// history returns the moves up to target i. By default the targets are
+	// consecutive positions of one game.
+	history func(i int) []Position
+}
+
+func (p pass) skips(i int) bool { return p.pick != nil && !p.pick[i] }
+
+func (a *Analyzer) cached(ctx context.Context, positions []Position, p pass) (Report, bool, error) {
 	var r Report
 	if len(positions) == 0 {
 		return r, false, fmt.Errorf("missing positions")
 	}
 	cfg := a.cfg
-	if compare != nil {
-		cfg.Millis *= 3
-		cfg.Nodes *= 3
+	if p.scale > 0 {
+		cfg.Millis *= p.scale
+		cfg.Nodes *= p.scale
 	}
 	var dir, path string
 	resume := &checkpoint{}
 	if a.dir != "" {
-		// The directory version covers both single-PV and comparison reports.
+		// The directory version covers every pass.
 		key, _ := json.Marshal([]any{"v2", a.digest, a.cfg, positions})
 		dir = filepath.Join(a.dir, fmt.Sprintf("%x", sha256.Sum256(key)))
 		path = filepath.Join(dir, "analysis.json")
-		if compare != nil {
-			mask, _ := json.Marshal(compare)
-			path = filepath.Join(dir, fmt.Sprintf("comparisons-v1-%x.json", sha256.Sum256(mask)))
+		if p.name != "" {
+			path = filepath.Join(dir, fmt.Sprintf("%s-v1-%x.json", p.name, sha256.Sum256([]byte(p.key))))
 		}
-		if data, err := os.ReadFile(path); err == nil && json.Unmarshal(data, &r) == nil && len(r.Positions) == len(positions) && r.Settings == cfg {
+		if data, err := os.ReadFile(path); err == nil && json.Unmarshal(data, &r) == nil && len(r.Positions) == len(p.targets) && r.Settings == cfg {
 			r.EngineFingerprint = a.digest
 			return r, true, nil
 		}
@@ -91,7 +108,7 @@ func (a *Analyzer) cached(ctx context.Context, positions []Position, compare []b
 	if a.cacheOnly {
 		return Report{}, false, errCacheMiss
 	}
-	r, err := evaluate(ctx, a.engine, cfg, positions, compare, a.progress, resume)
+	r, err := evaluate(ctx, a.engine, cfg, p, a.progress, resume)
 	if err != nil {
 		return Report{}, false, err
 	}

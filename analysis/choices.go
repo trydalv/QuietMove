@@ -41,7 +41,7 @@ func (r Report) Alternatives() []Alternative {
 		if len(played) == 0 || len(best) == 0 {
 			continue
 		}
-		wrong, _ := n.cost(played, best)
+		wrong, _ := n.cost()
 		out = append(out, Alternative{
 			Ply: i, Before: n.before.Score,
 			Played: Choice{n.after.Score, wrong, n.steps(played)},

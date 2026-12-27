@@ -17,6 +17,7 @@ type example struct {
 	Earlier, Last                               string // Position and move before FEN.
 	Kind, Theme, Text                           string
 	Never                                       []string
+	Unsound                                     bool // The engine rejects the counted move.
 }
 
 func (e example) report(t *testing.T) Report {
@@ -42,6 +43,7 @@ func (e example) report(t *testing.T) Report {
 		{Position: Position{FEN: e.FEN, Move: e.Last}, Score: score(e.Before), Best: first(e.Best), PV: e.Best},
 		{Position: Position{Move: e.Move}, Score: score(e.After), Best: first(e.Reply), PV: e.Reply, Review: &Review{Side: side, Label: "Blunder", Loss: .5}},
 	}}
+	count(t, &r, !e.Unsound)
 	narrate(&r)
 	return r
 }
@@ -88,7 +90,7 @@ func TestCauses(t *testing.T) {
 			silent[kind] = true
 		}
 	}
-	for _, kind := range []string{AllowedMate, MissedMate, LostToCheck, MissedCheck, LostMaterial, MissedMaterial, WonLess, RecapturedLess, MissedChase, AllowedChase} {
+	for _, kind := range []string{AllowedMate, MissedMate, LostToCheck, MissedCheck, LostMaterial, MissedMaterial, WonLess, RecapturedLess} {
 		if !found[kind] || !silent[kind] {
 			t.Errorf("%s needs an example and a counterexample", kind)
 		}

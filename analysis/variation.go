@@ -17,6 +17,15 @@ type Continuation struct {
 	SAN  []string `json:"san"`
 }
 
+// exploring limits a search by time, since someone is waiting for it and the
+// result is not saved. It does not need to repeat, so it may use two threads.
+func (s Settings) exploring() Settings {
+	if s.Nodes > 0 {
+		s.Nodes, s.Threads, s.HashMB = 0, 2, 64
+	}
+	return s
+}
+
 // Deeper uses a separate search budget without changing saved review settings.
 func (a Analyzer) Deeper() *Analyzer { a.cfg.Millis = 1000; return &a }
 

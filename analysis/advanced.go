@@ -2,6 +2,7 @@ package analysis
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"slices"
 	"strings"
@@ -52,18 +53,61 @@ func (s Score) points(black bool) int {
 
 // Bump when the rules for grading a saved review change. Raw searches
 // can still be reused since grades are computed after loading the cache.
-const gradingVersion = 1
+const gradingVersion = 2
 
+// Analyze grades a game in rounds. Each one spends more on fewer positions.
 func (a *Analyzer) Analyze(ctx context.Context, positions []Position) (Report, bool, error) {
 	r, hit, err := a.Run(ctx, positions)
 	if err != nil {
 		return Report{}, false, err
 	}
-	r, err = r.Classify()
-	if err != nil {
+	if r, err = r.Classify(); err != nil {
 		return Report{}, false, err
 	}
+	for _, round := range []func(context.Context, *Report, []Position) (bool, error){a.closer, a.compare, a.confirm} {
+		cached, err := round(ctx, &r, positions)
+		if err != nil {
+			return Report{}, false, err
+		}
+		hit = hit && cached
+	}
 	r.GradingVersion = gradingVersion
+	narrate(&r)
+	return r, hit, nil
+}
+
+// suspicion is the expected-point loss that earns a closer look.
+const suspicion = .03
+
+// closer searches again around every move that looks costly. A fixed budget
+// can then stay small for the quiet majority. Timed searches are already long.
+func (a *Analyzer) closer(ctx context.Context, r *Report, positions []Position) (bool, error) {
+	if a.cfg.Nodes == 0 {
+		return true, nil
+	}
+	pick := make([]bool, len(positions))
+	for i := 1; i < len(positions); i++ {
+		if r.Positions[i].Review.Loss >= suspicion {
+			pick[i-1], pick[i] = true, positions[i].Terminal == ""
+		}
+	}
+	deep, hit, err := a.pick(ctx, positions, pass{name: "closer", scale: 4, pick: pick})
+	if err != nil {
+		return false, err
+	}
+	for i, p := range pick {
+		if p {
+			e := &r.Positions[i]
+			e.Score, e.Best, e.PV = deep.Positions[i].Score, deep.Positions[i].Best, deep.Positions[i].PV
+		}
+	}
+	*r, err = r.Classify()
+	return hit, err
+}
+
+// compare weighs the best move against the second best where that could change
+// the grade.
+func (a *Analyzer) compare(ctx context.Context, r *Report, positions []Position) (bool, error) {
 	check := make([]bool, len(positions))
 	for i := 1; i < len(positions); i++ {
 		before, after := r.Positions[i-1], r.Positions[i]
@@ -76,13 +120,9 @@ func (a *Analyzer) Analyze(ctx context.Context, positions []Position) (Report, b
 			check[i] = after.Terminal == ""
 		}
 	}
-	if !slices.Contains(check, true) {
-		narrate(&r)
-		return r, hit, nil
-	}
-	deep, cached, err := a.cached(ctx, positions, check)
+	deep, hit, err := a.pick(ctx, positions, pass{name: "comparisons", scale: 3, pair: true, pick: check})
 	if err != nil {
-		return Report{}, false, err
+		return false, err
 	}
 	for i := 1; i < len(positions); i++ {
 		if !check[i-1] {
@@ -96,8 +136,17 @@ func (a *Analyzer) Analyze(ctx context.Context, positions []Position) (Report, b
 		before.Comparison = pair
 		refine(*before, after, deep.Positions[i])
 	}
-	narrate(&r)
-	return r, hit && cached, nil
+	return hit, nil
+}
+
+// pick runs a pass over selected positions of the game, if there are any.
+func (a *Analyzer) pick(ctx context.Context, positions []Position, p pass) (Report, bool, error) {
+	if !slices.Contains(p.pick, true) {
+		return Report{}, true, nil
+	}
+	mask, _ := json.Marshal(p.pick)
+	p.key, p.targets = string(mask), positions
+	return a.cached(ctx, positions, p)
 }
 
 func refine(before Evaluation, after *Evaluation, verified Evaluation) {

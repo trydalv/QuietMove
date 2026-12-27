@@ -526,7 +526,7 @@ async function engineStatus(action=''){
   el('engineInfo').textContent=ready?'Engine':busy?'Setting up…':'Engine offline'
   el('engineMessage').textContent=s.Message
   el('engineDetails').textContent=['Quiet Move '+(s.Version||'development'),'Desktop',
-   s.Settings.threads+' threads · '+s.Settings.hashMB+' MiB · '+s.Settings.milliseconds+' ms per position',
+   s.Settings.threads+(s.Settings.threads===1?' thread · ':' threads · ')+s.Settings.hashMB+' MiB · '+(s.Settings.nodes?s.Settings.nodes.toLocaleString('en')+' nodes':s.Settings.milliseconds+' ms')+' per position',
    'Engine · '+s.Engine,'Cache · '+s.Cache].join('\n')
   el('cancelSetup').hidden=!busy
   el('retrySetup').hidden=ready||busy

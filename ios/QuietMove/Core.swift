@@ -26,7 +26,8 @@ struct SearchSettings: Codable, Equatable {
     var milliseconds = 150
     var nodes = 0
 
-    static let balanced = SearchSettings()
+    /// A fixed number of nodes gives the same review on every phone.
+    static let balanced = SearchSettings(hashMB: 16, nodes: 25_000)
 }
 
 struct ReviewRequest: Encodable {

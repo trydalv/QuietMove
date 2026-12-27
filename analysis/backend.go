@@ -39,7 +39,7 @@ func (a *Analyzer) Probe(ctx context.Context) (string, error) {
 }
 
 func (a *Analyzer) Continuations(ctx context.Context, g *chess.Game) ([]Continuation, error) {
-	return a.engine.Continuations(ctx, a.cfg, g)
+	return a.engine.Continuations(ctx, a.cfg.exploring(), g)
 }
 
 // The shared reviewer relies on complete White-relative scores from every

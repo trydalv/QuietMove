@@ -61,7 +61,9 @@ A grade says how much a move cost. Quiet Move also looks for the reason and stat
 | **5... a6**, Missed Win | Misses Qa5+, which attacks the king and bishop at once. |
 | **11. Bxb5+**, Only Move | The only move that keeps White winning. Taking with the queen lets Black back into the game. |
 
-A reason is given only when the board and the engine’s own line prove it. So far that covers mates, lost or missed material, checks that win a loose piece, and pieces that can be chased away. Other costly moves get a plain description of how the position changed. In a sample of nine games, 26 of 94 costly moves had a proven reason, so this is still early.
+Quiet Move finds these reasons by counting material a few moves ahead, the way a player does. The engine only confirms that the line is sound. So far that covers mates, lost or missed material and checks that win a loose piece. Other costly moves get a plain description of how the position changed. In a sample of nine games, 25 of 90 costly moves had a proven reason, so this is still early. Two unrelated engines gave the same reason for 24 of the 25 moves they both found costly.
+
+A review now does a fixed amount of work instead of running against the clock. The same game gets the same review every time, on any computer with the same engine. In three test games it took less than half the time and about a fifth of the processor work.
 
 Each reason is stored with the move and not only as text. The next goal is to show which mistakes you repeat across your games. See [how reasons work and how to add one](docs/development.md#reasons-for-costly-moves).
 
@@ -75,7 +77,7 @@ go run -tags purego ./cmd/quietmove
 
 The sample loads with its review if cached. Use **Edit PGN** to reopen the editor, paste a game and choose **Analyze game**. The editor collapses when the report is ready. Dark mode is the default. The moon button switches between light and dark themes. Quiet Move remembers your choice.
 
-The progress indicator counts positions in the initial search and then any positions selected for deeper comparison. **Cancel analysis** stops the current search and keeps your PGN. Analyzing the same game again continues from the last finished position.
+The progress indicator counts positions in the initial search and then the few positions selected for a closer look. **Cancel analysis** stops the current search and keeps your PGN. Analyzing the same game again continues from the last finished position.
 
 Positive evaluations favor White. The table uses pawns, the JSON uses centipawns for ordinary scores, and M indicates mate. Best replies use UCI coordinates. WDL is an engine estimate per 1,000 from White's perspective.
 

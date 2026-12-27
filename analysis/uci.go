@@ -86,6 +86,13 @@ func (s *uciReview) Evaluate(history []Position) (Line, *Comparison, error) {
 			command.WriteString(p.Move)
 		}
 	}
+	// A fixed budget starts from a clean state, so that a result depends on the
+	// position alone and not on what was searched before it.
+	if s.session.settings.Nodes > 0 {
+		if err := s.session.exchange("ucinewgame\nisready", "readyok", func([]string) {}); err != nil {
+			return Line{}, nil, err
+		}
+	}
 	e, err := searchPosition(s.session, s.millis, command.String(), history[len(history)-1], s.compare)
 	return Line{Score: e.Score, Move: e.Best, PV: e.PV}, e.Comparison, err
 }

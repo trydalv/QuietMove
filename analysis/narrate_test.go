@@ -1,6 +1,7 @@
 package analysis
 
 import (
+	"context"
 	"strings"
 	"testing"
 )
@@ -17,8 +18,25 @@ func explained(t *testing.T, fen, move string, was int, best string, now int, re
 	if strings.Fields(fen)[1] == "b" {
 		r.Positions[1].Review.Side = "Black"
 	}
+	count(t, &r, true)
 	narrate(&r)
 	return r, r.Positions[1].Review.Reason
+}
+
+// count explains costly moves by material like a review does, with an engine
+// that accepts or rejects every move it did not recommend itself.
+func count(t *testing.T, r *Report, sound bool) {
+	t.Helper()
+	proven, open, _, err := r.claims(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if sound {
+		proven = append(proven, open...)
+	}
+	for _, c := range proven {
+		r.Positions[c.ply].Review.Cause = c.cause
+	}
 }
 
 const (
