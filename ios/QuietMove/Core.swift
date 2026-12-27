@@ -1,0 +1,134 @@
+import Foundation
+
+struct GameInfo: Decodable {
+    let white: String
+    let black: String
+    let result: String
+}
+
+struct BoardPosition: Decodable {
+    let fen: String
+    let after: String
+    let played: String?
+}
+
+struct Game: Decodable {
+    let info: GameInfo
+    let positions: [BoardPosition]
+}
+
+struct SearchSettings: Codable, Equatable {
+    var threads = 1
+    var hashMB = 32
+    var milliseconds = 150
+    var nodes = 0
+
+    static let balanced = SearchSettings()
+}
+
+struct ReviewRequest: Encodable {
+    let pgn: String
+    let settings: SearchSettings
+    let cacheDir: String
+}
+
+struct MoveReview: Decodable {
+    let label: String
+    let recommended: String?
+    let reason: String?
+}
+
+struct Evaluation: Decodable {
+    let unit: String
+    let value: Int
+    let depth: Int
+    let bestMove: String?
+    let review: MoveReview?
+
+    var score: String {
+        if unit == "mate" { return value == 0 ? "#" : (value < 0 ? "−M\(-value)" : "M\(value)") }
+        return String(format: "%+.2f", Double(value) / 100)
+    }
+}
+
+struct Report: Decodable {
+    let engine: String
+    let engineFingerprint: String?
+    let positions: [Evaluation]
+}
+
+struct PlayerStats: Decodable { let accuracy: Double? }
+struct Summary: Decodable { let white: PlayerStats; let black: PlayerStats }
+
+struct Review: Decodable {
+    let report: ReportOrEmpty
+    let summary: SummaryOrEmpty
+    let cached: Bool
+    let cancelled: Bool
+    let cancelMS: Int
+    let wallMS: Int
+}
+
+// A cancelled review has no positions, which Go encodes as null.
+struct ReportOrEmpty: Decodable {
+    let value: Report?
+    init(from decoder: Decoder) throws { value = try? Report(from: decoder) }
+}
+
+struct SummaryOrEmpty: Decodable {
+    let value: Summary?
+    init(from decoder: Decoder) throws { value = try? Summary(from: decoder) }
+}
+
+struct ReviewProgress: Decodable, Equatable {
+    let phase: String
+    let done: Int
+    let total: Int
+}
+
+struct CoreError: LocalizedError {
+    let message: String
+    var errorDescription: String? { message }
+}
+
+/// Typed access to the shared Go code.
+enum Core {
+    private struct Envelope<T: Decodable>: Decodable {
+        let value: T?
+        let error: String?
+    }
+
+    private static let queue = DispatchQueue(label: "quietmove.review", qos: .userInitiated)
+
+    private static func decode<T: Decodable>(_ raw: UnsafeMutablePointer<CChar>?) throws -> T {
+        guard let raw else { throw CoreError(message: "No reply from the chess core") }
+        defer { QMFree(raw) }
+        let reply = try JSONDecoder().decode(Envelope<T>.self, from: Data(bytes: raw, count: strlen(raw)))
+        if let value = reply.value { return value }
+        throw CoreError(message: reply.error ?? "Empty reply from the chess core")
+    }
+
+    private static func call(_ text: String, _ function: (UnsafeMutablePointer<CChar>?) -> UnsafeMutablePointer<CChar>?) -> UnsafeMutablePointer<CChar>? {
+        text.withCString { function(UnsafeMutablePointer(mutating: $0)) }
+    }
+
+    static func game(_ pgn: String) throws -> Game {
+        try decode(call(pgn) { QMGame($0) })
+    }
+
+    static func pieces() throws -> [String: Data] { try decode(QMPieces()) }
+
+    static func progress() -> ReviewProgress? { try? decode(QMProgress()) }
+
+    static func cancel() { QMCancel() }
+
+    /// Runs on its own queue because the call blocks until the review ends.
+    static func review(_ request: ReviewRequest) async throws -> Review {
+        let text = String(decoding: try JSONEncoder().encode(request), as: UTF8.self)
+        return try await withCheckedThrowingContinuation { continuation in
+            queue.async {
+                continuation.resume(with: Result { try decode(call(text) { QMReview($0) }) })
+            }
+        }
+    }
+}

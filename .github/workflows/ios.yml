@@ -1,0 +1,85 @@
+name: iPhone prototype
+on:
+  push:
+    branches: [iphone-foundation]
+    paths:
+      - .github/workflows/ios.yml
+      - scripts/mobile.sh
+      - analysis/**
+      - replay/**
+      - mobile/**
+      - ios/**
+      - go.mod
+      - go.sum
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+defaults:
+  run:
+    shell: bash # adds pipefail
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [host, iphonesimulator, iphoneos]
+    name: ${{ matrix.target }}
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version: stable
+      - uses: actions/cache@v4
+        with:
+          path: build/mobile/deps
+          key: mobile-deps-${{ hashFiles('scripts/mobile.sh') }}
+      - name: Build the engine and Go core
+        run: mkdir -p build && bash scripts/mobile.sh ${{ matrix.target }} 2>&1 | tee -a build/ci.log
+      - name: Build the app
+        if: matrix.target != 'host'
+        run: |
+          xcodebuild -version | tee -a build/ci.log
+          xcodebuild -project ios/QuietMove.xcodeproj -target QuietMove -configuration Release \
+            -sdk ${{ matrix.target }} SYMROOT="$PWD/build/xcode" OBJROOT="$PWD/build/objects" \
+            CODE_SIGNING_ALLOWED=NO build 2>&1 | tee -a build/ci.log
+      - name: Run the checks in the simulator
+        if: matrix.target == 'iphonesimulator'
+        timeout-minutes: 12
+        run: |
+          device=$(xcrun simctl list devices available | grep -m1 -E 'iPhone' | grep -oE '[0-9A-F-]{36}')
+          xcrun simctl bootstatus "$device" -b
+          xcrun simctl install "$device" build/xcode/Release-iphonesimulator/QuietMove.app
+          xcrun simctl launch --console "$device" com.trydalv.quietmove.prototype -selftest 2>&1 | tee -a build/ci.log
+          grep -q 'SELFTEST PASSED' build/ci.log
+      - name: Package for sideloading
+        if: matrix.target == 'iphoneos'
+        run: |
+          mkdir -p build/package/Payload
+          cp -R build/xcode/Release-iphoneos/QuietMove.app build/package/Payload/
+          (cd build/package && zip -qry ../QuietMove-unsigned.ipa Payload)
+          du -h build/QuietMove-unsigned.ipa | sed 's/^/SIZE /' | tee -a build/ci.log
+          shasum -a 256 build/QuietMove-unsigned.ipa | sed 's/^/SHA256 /' | tee -a build/ci.log
+      - uses: actions/upload-artifact@v4
+        if: matrix.target == 'iphoneos'
+        with:
+          name: QuietMove-unsigned-ipa
+          path: build/QuietMove-unsigned.ipa
+          retention-days: 14
+      # Annotations are readable without signing in, unlike the full log.
+      - name: Summarize
+        if: always()
+        run: |
+          [ -f build/ci.log ] || exit 0
+          note() { [ -z "$2" ] || printf '::%s title=%s::%s\n' "$1" "${{ matrix.target }}" "$(printf '%s' "$2" | tail -c 3500 | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')"; }
+          note notice "$(grep -E 'SELFTEST|^SIZE|^SHA256|^(ok|---|    caissa_test)|^Xcode' build/ci.log || true)"
+          if [ "${{ job.status }}" != success ]; then
+            note error "$(grep -E 'error|Error|FAIL|panic|undefined|Undefined|fatal' build/ci.log | head -40 || true)"
+            note warning "$(tail -30 build/ci.log)"
+          fi

@@ -69,6 +69,7 @@ func (a *Analyzer) cached(ctx context.Context, positions []Position, compare []b
 	cfg := a.cfg
 	if compare != nil {
 		cfg.Millis *= 3
+		cfg.Nodes *= 3
 	}
 	var dir, path string
 	resume := &checkpoint{}

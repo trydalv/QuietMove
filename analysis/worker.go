@@ -77,7 +77,7 @@ func (a *uciEngine) variationSearch(ctx context.Context, cfg Settings, command s
 	}
 	process, cancel := context.WithCancel(context.Background())
 	stop := context.AfterFunc(ctx, cancel)
-	fresh, err := startEngine(process, a.path, cfg, 3)
+	fresh, err := startEngine(process, a.dial, cfg, 3)
 	if err != nil {
 		stop()
 		cancel()

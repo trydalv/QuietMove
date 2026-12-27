@@ -7,3 +7,6 @@
 /handoff/
 /dist/
 /cmd/quietmove/icon_windows_*.syso
+/build/
+/ios/QuietMove/Generated/
+xcuserdata/

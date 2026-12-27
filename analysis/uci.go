@@ -13,9 +13,14 @@ import (
 	"strings"
 )
 
+// Dial starts one engine and returns its UCI streams. Reads must end once ctx
+// is cancelled or the stream is closed. Close must be safe to repeat.
+type Dial func(ctx context.Context) (io.ReadWriteCloser, error)
+
 type uciEngine struct {
-	path, digest string
-	worker       variationWorker
+	dial   Dial
+	digest string
+	worker variationWorker
 }
 
 // NewUCI identifies a trusted local executable with an embedded model.
@@ -29,7 +34,16 @@ func NewUCI(path string) (Engine, error) {
 	if _, err = io.Copy(h, f); err != nil {
 		return nil, err
 	}
-	return &uciEngine{path: path, digest: fmt.Sprintf("%x", h.Sum(nil))}, nil
+	return &uciEngine{dial: processDialer(path), digest: fmt.Sprintf("%x", h.Sum(nil))}, nil
+}
+
+// NewUCIStream reviews with an engine reached without a subprocess, such as
+// one linked into a phone app. The fingerprint must cover its build and model.
+func NewUCIStream(fingerprint string, dial Dial) (Engine, error) {
+	if fingerprint == "" || dial == nil {
+		return nil, fmt.Errorf("missing engine identity or connection")
+	}
+	return &uciEngine{dial: dial, digest: fingerprint}, nil
 }
 
 func (a *uciEngine) Fingerprint() string { return a.digest }
@@ -45,7 +59,7 @@ func (a *uciEngine) OpenReview(ctx context.Context, cfg Settings, compare bool) 
 	if compare {
 		lines = 2
 	}
-	u, err := startEngine(ctx, a.path, cfg, lines)
+	u, err := startEngine(ctx, a.dial, cfg, lines)
 	if err != nil {
 		return nil, err
 	}
@@ -186,7 +200,11 @@ type uciSession struct {
 // one. Ask once for a bounded search with the same history, never guess a score.
 func (u uciSession) search(history string, millis int, read func([]string)) error {
 	var sawDepth, bestMove bool
-	err := u.exchange(fmt.Sprintf("%s\ngo movetime %d", history, millis), "bestmove", func(f []string) {
+	limit := fmt.Sprintf("movetime %d", millis)
+	if u.settings.Nodes > 0 {
+		limit = fmt.Sprintf("nodes %d", u.settings.Nodes)
+	}
+	err := u.exchange(history+"\ngo "+limit, "bestmove", func(f []string) {
 		if len(f) > 1 {
 			sawDepth = sawDepth || f[0] == "info" && f[1] == "depth"
 			bestMove = bestMove || f[0] == "bestmove"
@@ -199,31 +217,54 @@ func (u uciSession) search(history string, millis int, read func([]string)) erro
 	return u.exchange(history+"\ngo nodes 50000", "bestmove", read)
 }
 
-func startEngine(ctx context.Context, path string, cfg Settings, multiPV int) (uciSession, error) {
+// processDialer runs a local executable. Cancelling the context kills it.
+func processDialer(path string) Dial {
+	return func(ctx context.Context) (io.ReadWriteCloser, error) {
+		cmd := exec.CommandContext(ctx, path)
+		hideEngineWindow(cmd)
+		in, err := cmd.StdinPipe()
+		if err != nil {
+			return nil, err
+		}
+		out, err := cmd.StdoutPipe()
+		if err != nil {
+			return nil, err
+		}
+		if err = cmd.Start(); err != nil {
+			return nil, err
+		}
+		return &engineProcess{out, in, cmd}, nil
+	}
+}
+
+type engineProcess struct {
+	io.Reader
+	in  io.WriteCloser
+	cmd *exec.Cmd
+}
+
+func (p *engineProcess) Write(b []byte) (int, error) { return p.in.Write(b) }
+
+// Close expects the dialing context to be cancelled, which ends the process.
+func (p *engineProcess) Close() error { p.in.Close(); return p.cmd.Wait() }
+
+func startEngine(ctx context.Context, dial Dial, cfg Settings, multiPV int) (uciSession, error) {
 	ctx, cancel := context.WithCancel(ctx)
 	var u uciSession
 	u.settings = cfg
 	u.interrupt = cancel
-	cmd := exec.CommandContext(ctx, path)
-	hideEngineWindow(cmd)
-	in, err := cmd.StdinPipe()
+	conn, err := dial(ctx)
 	if err != nil {
 		cancel()
 		return u, err
 	}
-	out, err := cmd.StdoutPipe()
-	if err != nil {
-		cancel()
-		return u, err
-	}
-	if err = cmd.Start(); err != nil {
-		cancel()
-		return u, err
-	}
-	u.close = func() { in.Close(); cancel(); cmd.Wait() }
-	scanner := bufio.NewScanner(out)
+	u.close = func() { cancel(); conn.Close() }
+	scanner := bufio.NewScanner(conn)
 	u.exchange = func(command, end string, read func([]string)) error {
-		if _, err := fmt.Fprintln(in, command); err != nil {
+		if _, err := fmt.Fprintln(conn, command); err != nil {
+			if ctx.Err() != nil {
+				return ctx.Err()
+			}
 			return err
 		}
 		for scanner.Scan() {
@@ -269,7 +310,7 @@ func startEngine(ctx context.Context, path string, cfg Settings, multiPV int) (u
 }
 
 func (a *uciEngine) Probe(ctx context.Context, cfg Settings) (string, error) {
-	u, err := startEngine(ctx, a.path, cfg, 1)
+	u, err := startEngine(ctx, a.dial, cfg, 1)
 	if err != nil {
 		return "", err
 	}

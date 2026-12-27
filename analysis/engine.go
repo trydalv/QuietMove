@@ -31,6 +31,8 @@ type Settings struct {
 	Threads int `json:"threads"`
 	HashMB  int `json:"hashMB"`
 	Millis  int `json:"milliseconds"`
+	// Nodes replaces the time limit with a repeatable amount of work.
+	Nodes int `json:"nodes,omitempty"`
 }
 type Report struct {
 	Engine            string       `json:"engine"`
