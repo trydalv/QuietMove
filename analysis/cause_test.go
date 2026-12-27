@@ -93,7 +93,7 @@ func TestCauses(t *testing.T) {
 			silent[kind] = true
 		}
 	}
-	for _, kind := range []string{AllowedMate, MissedMate, LostToCheck, MissedCheck, LostMaterial, MissedMaterial, WonLess, RecapturedLess, AllowedPromotion, MissedPromotion} {
+	for _, kind := range []string{AllowedMate, MissedMate, LostToCheck, MissedCheck, LostMaterial, MissedMaterial, WonLess, RecapturedLess, AllowedPromotion, MissedPromotion, AllowedTrade, MissedTrade} {
 		if !found[kind] || !silent[kind] {
 			t.Errorf("%s needs an example and a counterexample", kind)
 		}

@@ -64,6 +64,7 @@ func TestHabitOfEveryKind(t *testing.T) {
 		{Kind: AllowedMate}, {Kind: MissedMate}, {Kind: LostToCheck, Theme: Fork}, {Kind: MissedCheck, Theme: Fork}, {Kind: MissedMaterial},
 		{Kind: WonLess}, {Kind: RecapturedLess}, {Kind: AllowedPromotion}, {Kind: MissedPromotion}, {Kind: NeededCastling}, {Kind: NeededDevelopment},
 		{Kind: LostMaterial, Slip: Exposed}, {Kind: LostMaterial, Slip: Abandoned}, {Kind: LostMaterial, Slip: Opened}, {Kind: LostMaterial, Slip: Overlooked},
+		{Kind: AllowedTrade}, {Kind: MissedTrade}, {Kind: AllowedZugzwang, Theme: Zugzwang}, {Kind: LostMaterial, Theme: Opposition}, {Kind: MissedZugzwang, Theme: Opposition}, {Kind: MissedMaterial, Theme: Zugzwang},
 		{Kind: LostMaterial, Theme: Hanging}, {Kind: LostMaterial, Theme: Pin}, {Kind: LostMaterial, Theme: Fork, Slip: Overlooked},
 	} {
 		key, title, _ := c.habit()

@@ -5,6 +5,7 @@ package solver
 
 import (
 	"errors"
+	"math/bits"
 	"strings"
 )
 
@@ -27,8 +28,9 @@ type board struct {
 	castle uint8
 	ep     int // Square behind a pawn that just moved two steps, or -1.
 	kings  [2]int
-	mat    int    // White's material minus Black's.
-	men    [2]int // Pieces other than kings and pawns.
+	mat    int       // White's material minus Black's.
+	men    [2]int    // Pieces other than kings and pawns.
+	all    [2]uint64 // Squares of each side, one bit per square.
 	hash   uint64
 }
 
@@ -43,6 +45,7 @@ type undo struct {
 	castle   uint8
 	ep, mat  int
 	men      [2]int
+	all      [2]uint64
 	hash     uint64
 }
 
@@ -98,13 +101,22 @@ func (b *board) state() uint64 {
 
 // put changes a square and keeps the hash in step.
 func (b *board) put(s int, p int8) {
+	bit := uint64(1) << ((s + s&7) >> 1)
 	if old := b.sq[s]; old != 0 {
 		b.hash ^= pieceKeys[old+king][s]
+		b.all[index(old)] &^= bit
 	}
 	if p != 0 {
 		b.hash ^= pieceKeys[p+king][s]
+		b.all[index(p)] |= bit
 	}
 	b.sq[s] = p
+}
+
+// lowest returns the first square of a set.
+func lowest(set uint64) int {
+	n := bits.TrailingZeros64(set)
+	return n + n&^7
 }
 
 func index(side int8) int {
@@ -181,6 +193,10 @@ func (b *board) attacked(s int, by int8) bool {
 			return true
 		}
 	}
+	if b.men[index(by)] == 0 {
+		k := b.kings[index(by)]
+		return max(s>>4-k>>4, k>>4-s>>4, s&7-k&7, k&7-s&7) == 1
+	}
 	for _, d := range knightSteps {
 		if t := s + d; t&0x88 == 0 && b.sq[t] == by*knight {
 			return true
@@ -209,16 +225,9 @@ func (b *board) inCheck() bool { return b.attacked(b.kings[index(b.side)], -b.si
 
 // moves appends pseudolegal moves. With loud set it skips quiet ones.
 func (b *board) moves(out []move, loud bool) []move {
-	for s := 0; s < 128; s++ {
-		if s&0x88 != 0 {
-			s += 7
-			continue
-		}
-		p := b.sq[s]
-		if p == 0 || p > 0 != (b.side > 0) {
-			continue
-		}
-		switch abs(p) {
+	for rest := b.all[index(b.side)]; rest != 0; rest &= rest - 1 {
+		s := lowest(rest)
+		switch abs(b.sq[s]) {
 		case pawn:
 			out = b.pawnMoves(out, s, loud)
 		case knight:
@@ -316,7 +325,7 @@ func (b *board) castling(out []move, s int) []move {
 // play makes a pseudolegal move and reports whether it was legal. The caller
 // must take it back either way.
 func (b *board) play(m move) (undo, bool) {
-	u := undo{b.sq[m.to], b.castle, b.ep, b.mat, b.men, b.hash}
+	u := undo{b.sq[m.to], b.castle, b.ep, b.mat, b.men, b.all, b.hash}
 	p := b.sq[m.from]
 	b.put(m.from, 0)
 	b.put(m.to, p)
@@ -359,6 +368,21 @@ func (b *board) play(m move) (undo, bool) {
 	return u, legal
 }
 
+// make plays a move in UCI notation if it is legal.
+func (b *board) make(played string) bool {
+	for _, m := range b.moves(nil, false) {
+		if m.String() != played {
+			continue
+		}
+		u, legal := b.play(m)
+		if !legal {
+			b.back(m, u)
+		}
+		return legal
+	}
+	return false
+}
+
 func rights(s int) uint8 {
 	switch s {
 	case 0:
@@ -396,7 +420,7 @@ func (b *board) back(m move, u undo) {
 			b.sq[m.to-2], b.sq[m.to+1] = b.sq[m.to+1], 0
 		}
 	}
-	b.castle, b.ep, b.mat, b.men, b.hash = u.castle, u.ep, u.mat, u.men, u.hash
+	b.castle, b.ep, b.mat, b.men, b.all, b.hash = u.castle, u.ep, u.mat, u.men, u.all, u.hash
 }
 
 func name(s int) string { return string([]byte{'a' + byte(s&7), '1' + byte(s>>4)}) }
@@ -430,8 +454,9 @@ func (b *board) runner() (int8, int) {
 			up, last, home = -16, 0, 6
 		}
 		target, king := -1, b.kings[index(-side)]
-		for s := 0; s < 128; s++ {
-			if s&0x88 != 0 || b.sq[s] != side*pawn {
+		for rest := b.all[index(side)]; rest != 0; rest &= rest - 1 {
+			s := lowest(rest)
+			if b.sq[s] != side*pawn {
 				continue
 			}
 			end := last*16 + s&7

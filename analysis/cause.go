@@ -24,6 +24,8 @@ type Cause struct {
 	Material string `json:"material,omitempty"` // Such as "a bishop for a pawn".
 	Mate     int    `json:"mate,omitempty"`     // Moves to mate.
 	Line     string `json:"line,omitempty"`     // Counted moves that prove it.
+	// Ending is the pawn ending after a trade: won, drawn or lost for the player.
+	Ending string `json:"ending,omitempty"`
 }
 
 // Kinds are stored with reviews. Add new ones instead of changing a meaning.
@@ -43,6 +45,12 @@ const (
 	// The move came too early (see timing.go).
 	NeededCastling    = "needed-castling"
 	NeededDevelopment = "needed-development"
+
+	// Pawn endings (see ending.go).
+	AllowedTrade    = "allowed-trade"
+	MissedTrade     = "missed-trade"
+	AllowedZugzwang = "allowed-zugzwang"
+	MissedZugzwang  = "missed-zugzwang"
 )
 
 // chance tells whether the badge may speak of a missed chance. It may not if the
@@ -52,7 +60,7 @@ func (c *Cause) chance() bool {
 		return true
 	}
 	switch c.Kind {
-	case MissedMate, MissedCheck, MissedMaterial, MissedPromotion, WonLess, RecapturedLess:
+	case MissedMate, MissedCheck, MissedMaterial, MissedPromotion, WonLess, RecapturedLess, MissedTrade, MissedZugzwang:
 		return true
 	}
 	return false
@@ -107,6 +115,9 @@ func (c Cause) defender() string {
 // text words the reason. The flag reports that it already names the stronger
 // move or needs none.
 func (c Cause) text(side string) (string, bool) {
+	if text, complete := c.forced(side); text != "" {
+		return text, complete
+	}
 	piece, other := "the "+c.Piece, c.Piece
 	if c.Piece == "pawn" {
 		piece += " on " + c.Square

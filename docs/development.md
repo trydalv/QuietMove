@@ -54,7 +54,7 @@ For the optional Stockfish integration test on Windows, set `$env:STOCKFISH_TEST
 | `closer` | Around moves that seem to cost 3% or more, about a quarter | 100,000 nodes |
 | `comparisons` | Where the second-best move could change the grade | 75,000 nodes, two candidate moves |
 | `claims` | Counted reasons that name another move than the engine, about one a game | 25,000 nodes |
-| `timing` | Costly opening moves that may only have come too early, about one a game | 100,000 nodes |
+| `timing` | Costly moves that one free move could explain: they may have come too early, or a pawn ending may be a zugzwang. About one a game | 100,000 nodes |
 
 Each search starts from a clean state, so its result depends only on the engine, the budget and the moves so far. A review therefore repeats exactly, also after an interruption, and results could be computed in advance. Use one thread, since several make a search vary again. Without `Nodes` a review is timed, skips the closer look and varies between runs. Exploring a position is always timed.
 
@@ -70,13 +70,13 @@ Three complete reviews took 18.8 s instead of 44.3 s, on one core instead of two
 
 ## Reasons for costly moves
 
-[solver](../solver) finds material by looking a few half-moves ahead and playing out all captures. It counts pieces and judges nothing else, so it is small, needs no engine and always gives the same answer. It looks four half-moves ahead, six with one or two pieces left and eight with only pawns. A pawn that reaches the seventh rank adds one more. A passed pawn counts as a queen once the enemy has only a king that cannot catch it, the rule of the square. If both sides have such a pawn, neither counts. [claim.go](../analysis/claim.go) turns its result into a reason. [narrate.go](../analysis/narrate.go) and `Cause.text` word it. Keep these apart, so that the same reason can be counted, translated or turned into a hint.
+[solver](../solver) finds material by looking a few half-moves ahead and playing out all captures. It counts pieces and judges nothing else, so it is small, needs no engine and always gives the same answer. It looks four half-moves ahead, eight with one or two pieces left and sixteen with only pawns, or as far as 200,000 positions allow. The counts for one move share a table of positions already seen, which makes them several times faster. A pawn that reaches the seventh rank adds one more. A passed pawn counts as a queen once the enemy has only a king that cannot catch it, the rule of the square. If both sides have such a pawn, neither counts. [claim.go](../analysis/claim.go) turns its result into a reason. [narrate.go](../analysis/narrate.go) and `Cause.text` word it. Keep these apart, so that the same reason can be counted, translated or turned into a hint.
 
 A move gets a counted reason when all of these hold:
 
 - It is costly, and no forced mate explains it.
 - It wins less or loses more material than the best line, and looking further does not change that.
-- The engine agrees that the move behind it is within 5% of the best. This rejects a pawn that can be taken but should not be.
+- The engine agrees that the move behind it is within 5% of the best. If its own move wins as much, that one is used and needs no search. This rejects a pawn that can be taken but should not be.
 - For more than a pawn, the score falls by at least one pawn.
 
 Engine lines are shown but never prove a reason. Earlier rules that read material and chased pieces from them were removed. Their reasons matched a deeper search in 18 of 26 cases, and Caissa’s in 16 of 34. Two engines never agreed on a chased piece. Counted reasons were the same for Stockfish and Caissa on 25 of 26 moves that both found costly. Looking five half-moves ahead in full positions found no more reasons there.
@@ -85,12 +85,12 @@ Puzzles test the counting on its own, since each one starts with a known mistake
 
 | Puzzles | Reason found | Of those, right punishing move |
 | --- | --- | --- |
-| All | 63% | 93% |
-| Promotion | 62% | 93% |
-| Advanced pawn | 56% | 92% |
-| Quiet move | 34% | 82% |
+| All | 64% | 94% |
+| Promotion | 62% | 95% |
+| Advanced pawn | 56% | 93% |
+| Quiet move | 37% | 85% |
 
-Puzzles always have a clear punishment, so ordinary games have a smaller share. Counting takes about 20 ms per costly move, and in the slowest puzzle 0.7 s.
+Puzzles always have a clear punishment, so ordinary games have a smaller share. Counting takes about 5 ms per costly move, 60 ms with one or two pieces left and 0.1 s with only pawns. The slowest puzzle took 0.25 s.
 
 A `Cause` is saved as `cause` in each review. It holds a `kind`, and where known the tactic (`theme`) and the square it was played on (`at`), what the played move did wrong (`slip`), the decisive move, the piece, its square, the material and the counted `line`. Moves without a proven reason have no `cause`. Reviews saved in the desktop library before this was added lack it until the game is analyzed again.
 
@@ -102,6 +102,8 @@ A `Cause` is saved as `cause` in each review. It holds a `kind`, and where known
 | `won-less`, `recaptured-less` | The move wins something, but another wins more |
 | `allowed-promotion`, `missed-promotion` | A pawn promotes and the new piece survives, or nobody can catch the pawn. A new piece that is taken at once counts as material instead |
 | `needed-castling`, `needed-development` | The move came too early, see [timing](#moves-that-come-too-early) |
+| `allowed-trade`, `missed-trade` | The last pieces were traded, or could have been, into a pawn ending that is `won`, `drawn` or `lost` for the player (`ending`), see [pawn endings](#pawn-endings) |
+| `allowed-zugzwang`, `missed-zugzwang` | A side has no good move and nothing to count, see [pawn endings](#pawn-endings) |
 
 The tactic says how something was lost or missed. [motif.go](../analysis/motif.go) reads it from the counted line. It is only named when the piece it points at is the one that falls, and when the line shows it.
 
@@ -152,6 +154,24 @@ The engines never gave different reasons here. In the 37 cases where only one ga
 
 Losing the right to castle is not a reason yet, because the board cannot show what that right was worth.
 
+### Pawn endings
+
+Counting finds little when a pawn ending is decided by moves that take nothing. [ending.go](../analysis/ending.go) adds two reasons.
+
+**Trades.** The engine’s line gives up the last pieces evenly on one square, and the pawn ending that is left has another result than the player could have had. The trade is the engine’s own line, so the score already belongs to that ending and no search is needed. The slip `offered` means that the player started the trade.
+
+**Zugzwang.** A side would be fine if it did not have to move. If material falls, the solver checks this by letting that side pass, and the reason keeps its kind and gets the theme `Zugzwang`. If nothing can be counted, the engine searches the position after a pass in the `timing` round. The reason holds when the pass repairs at least nine tenths of the damage. The theme is `Opposition` instead when a king made the move and faces the other king with one square between them.
+
+Measured on Windows on 2026-12-27 with 203 endgame puzzles that were not used while writing the rules. Each went through a complete review.
+
+| Pieces left | Explained before | Stockfish 18 | Caissa 2.0 |
+| --- | --- | --- | --- |
+| Only pawns | 17 of 47 | 35 of 47 | 36 of 46 |
+| One or two | 61 of 121 | 78 of 121 | 78 of 118 |
+| More | 14 of 24 | 14 of 24 | 14 of 25 |
+
+Lichess tags all 18 zugzwangs found here as such. In two earlier samples it was 57 of 59. The reviews took as long as before. Still unexplained are mostly long king walks, breakthroughs and defensive resources. The nine games have hardly any pawn endings, and their reasons did not change.
+
 ### Habits
 
 [habits.go](../analysis/habits.go) counts which mistakes a player repeats. It needs only the saved reviews, no engine, so desktop and iPhone can share it. The desktop page sends the loss and cause of each move to `/habits` and shows the answer under **Library → Player stats**.
@@ -171,7 +191,7 @@ To add a reason:
 1. Find it on the board without an engine line, and let the engine confirm it. When in doubt return nil.
 2. Measure it with Stockfish and Caissa. A reason that only one of them supports is not ready.
 3. Add its wording to `Cause.text`. One point, neutral voice, no scores and nothing that the board or badge already shows.
-4. Add positions to [causes.json](../analysis/testdata/causes.json), with at least one where it applies (`kind`) and one that looks similar but must stay silent (`never`). Set `unsound` when the engine rejects the counted move. List the kind in `TestCauses`, which fails without both. Tactics are tested in `TestCountedTactics`, including lines that look like another tactic, slips in `TestSlips` and moves that come too early in `TestTiming`.
+4. Add positions to [causes.json](../analysis/testdata/causes.json), with at least one where it applies (`kind`) and one that looks similar but must stay silent (`never`). Set `unsound` when the engine rejects the counted move. List the kind in `TestCauses`, which fails without both. Tactics are tested in `TestCountedTactics`, including lines that look like another tactic, slips in `TestSlips` and moves that come too early or lead to zugzwang in `TestTiming`.
 
 Give a new kind a place in `Cause.habit` and raise `reasonVersion`. Never change the meaning of an existing kind, since saved reviews use it. When someone reports a wrong or weak explanation, add that position to the examples before fixing it.
 

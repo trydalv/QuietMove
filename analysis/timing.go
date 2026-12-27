@@ -11,18 +11,24 @@ import (
 // explain. Any free move is worth something, so small costs prove nothing.
 const untimely = 200
 
-// timing explains costly moves that only failed because castling or developing
-// a piece was more urgent. It makes the better move, lets the opponent pass and
-// then makes the costly one. If that repairs the damage, the move itself was
-// not at fault. It runs last, for moves without another reason.
+// trial is a position that shows what one free move would have changed.
+type trial struct {
+	n      narrator
+	cause  *Cause
+	fen    string
+	proves func(Score) bool // Whether the score there proves the cause.
+}
+
+// timing explains costly moves by letting one side pass. That shows whether a
+// move only came too early, and whether a side in a pawn ending would be fine if
+// it did not have to move. It runs last, for moves without another reason.
 func (a *Analyzer) timing(ctx context.Context, r *Report, positions []Position) (bool, error) {
-	var early []narrator
-	var causes []*Cause
+	var trials []trial
 	var targets []Position
 	for i := range r.Positions {
 		if n, ok := r.narrator(i); ok {
-			if c, fen := n.postponed(); c != nil {
-				early, causes, targets = append(early, n), append(causes, c), append(targets, Position{FEN: fen})
+			for _, t := range n.trials() {
+				trials, targets = append(trials, t), append(targets, Position{FEN: t.fen})
 			}
 		}
 	}
@@ -36,20 +42,29 @@ func (a *Analyzer) timing(ctx context.Context, r *Report, positions []Position) 
 	if err != nil {
 		return false, err
 	}
-	for i, n := range early {
-		if n.repaired(both.Positions[i].Score) {
-			n.review.Cause = causes[i]
+	for i, t := range trials {
+		if t.n.review.Cause == nil && t.proves(both.Positions[i].Score) {
+			t.n.review.Cause = t.cause
 		}
 	}
 	return hit, nil
 }
 
-// postponed returns the reason to give if the move came too early, and the
-// position with both moves made that decides it.
-func (n narrator) postponed() (*Cause, string) {
+func (n narrator) trials() []trial {
 	if !n.costly() || n.review.Cause != nil || n.after.Terminal != "" || n.before.Unit == "mate" || n.after.Unit == "mate" || n.lost(n.after.Score) < untimely {
-		return nil, ""
+		return nil
 	}
+	if c, fen := n.postponed(); c != nil {
+		return []trial{{n, c, fen, n.repaired}}
+	}
+	return n.cornered()
+}
+
+// postponed returns the reason to give if the move came too early, and the
+// position that decides it: the better move is made, the opponent passes and
+// then the costly move is made. If that repairs the damage, the move itself was
+// not at fault.
+func (n narrator) postponed() (*Cause, string) {
 	best := follow(n.pos, n.before.Best)
 	if len(best) == 0 || best[0].capture() || best[0].move.HasTag(chess.Check) {
 		return nil, "" // A missed chance, and nobody can pass while in check.

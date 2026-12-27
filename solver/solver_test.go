@@ -5,6 +5,13 @@ import (
 	"testing"
 )
 
+func run(fen, played string, depth int) ([]Result, error) {
+	if played == "" {
+		return Best(fen, depth)
+	}
+	return After(fen, played, depth)
+}
+
 func perft(b *board, depth int) int {
 	if depth == 0 {
 		return 1
@@ -125,7 +132,35 @@ func TestEffortIsBounded(t *testing.T) {
 	if err != nil || len(all) == 0 || len(all) == 20 {
 		t.Fatal(len(all), err)
 	}
-	if len(all) > 1 && all[len(all)-2].Nodes >= enough {
-		t.Error("searched on after the limit")
+	for _, r := range all[1:] {
+		if r.Nodes >= enough {
+			t.Error("kept a search that went over the limit")
+		}
+	}
+	// The most moves that a legal position can have.
+	if _, err := Best("R6R/3Q4/1Q4Q1/4Q3/2Q4Q/Q4Q2/pp1Q4/kBNN1KB1 w - - 0 1", 2); err != nil {
+		t.Error(err)
+	}
+}
+
+// Searches from one position share what they find but must not mislead each other.
+func TestSharedSearches(t *testing.T) {
+	const race = "8/8/p7/6K1/2k4P/1p6/1P6/8 b - - 1 46"
+	p, err := New(race)
+	if err != nil {
+		t.Fatal(err)
+	}
+	p.Best(8)
+	for _, m := range []string{"a6a5", "c4d3", "a6a5"} {
+		shared, err := p.After(m, 7)
+		if err != nil {
+			t.Fatal(err)
+		}
+		alone, _ := After(race, m, 7)
+		for i := range alone {
+			if shared[i].Gain != alone[i].Gain {
+				t.Errorf("%s at %d: %d after other searches, %d alone", m, i+1, shared[i].Gain, alone[i].Gain)
+			}
+		}
 	}
 }

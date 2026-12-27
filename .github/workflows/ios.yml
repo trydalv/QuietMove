@@ -7,6 +7,7 @@ on:
       - scripts/mobile.sh
       - analysis/**
       - replay/**
+      - solver/**
       - mobile/**
       - ios/**
       - go.mod

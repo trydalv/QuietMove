@@ -10,7 +10,7 @@ import (
 // reasonVersion tells which reasons a saved review can contain. Bump it when a
 // kind of reason is added or found differently, so that older reviews can be
 // updated before they are compared with newer ones.
-const reasonVersion = 1
+const reasonVersion = 2
 
 // PlayedGame is what the habits of one player need to know about a saved review.
 type PlayedGame struct {
@@ -138,7 +138,22 @@ func HabitsOf(games []PlayedGame) Habits {
 // that could be practiced.
 func (c Cause) habit() (key, title, part string) {
 	tactic := strings.ToLower(c.Theme)
+	if c.squeezes() {
+		if c.Kind == AllowedZugzwang || c.lost() {
+			key, title, part = "runs-out-of-moves", "Runs out of good moves", "lost "
+		} else {
+			key, title, part = "misses-zugzwang", "Misses moves that leave no good reply", "missed "
+		}
+		if c.Theme != Opposition {
+			return key, title, ""
+		}
+		return key, title, part + tactic
+	}
 	switch c.Kind {
+	case AllowedTrade:
+		return "trades-wrongly", "Trades into a worse pawn ending", ""
+	case MissedTrade:
+		return "misses-trades", "Misses a trade into a better pawn ending", ""
 	case AllowedMate:
 		return "allows-mate", "Allows checkmate", ""
 	case MissedMate:

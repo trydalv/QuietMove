@@ -3,6 +3,7 @@ package analysis
 import (
 	"context"
 	"encoding/json"
+	"slices"
 	"strings"
 
 	"chessgif/solver"
@@ -16,9 +17,9 @@ import (
 func reach(pieces int) int {
 	switch {
 	case pieces == 0:
-		return 8
+		return 16
 	case pieces <= 2:
-		return 6
+		return 8
 	}
 	return 4
 }
@@ -51,13 +52,21 @@ func (r Report) claims(ctx context.Context) (proven, open []claim, after []Posit
 		}
 		lost, won := n.count()
 		played, best := lost.line, won.line
-		if len(played) == 0 || len(best) == 0 {
+		var cause *Cause
+		if len(played) > 0 && len(best) > 0 {
+			cause = n.blame(lost, won)
+		}
+		// Pawns that fall in the pawn ending fall because of the trade.
+		if cause == nil || !cause.lost() || lost.net > -3 || cause.Kind == AllowedPromotion {
+			if c := n.trade(); c != nil && (cause == nil || c.Kind == AllowedTrade) {
+				proven = append(proven, claim{ply: i, cause: c})
+				continue
+			}
+		}
+		if cause == nil {
 			continue
 		}
-		c := claim{ply: i, base: i - 1, move: best[0].move.String(), cause: n.blame(lost, won)}
-		if c.cause == nil {
-			continue
-		}
+		c := claim{ply: i, base: i - 1, move: best[0].move.String(), cause: cause}
 		next := best[0].next
 		if c.cause.lost() {
 			c.base, c.move, next = i, played[1].move.String(), played[1].next
@@ -117,16 +126,18 @@ func (n narrator) count() (played, best tally) {
 		gain         int
 		line, runner string
 	}
+	from, err := solver.New(n.before.FEN)
+	if err != nil {
+		return tally{}, tally{}
+	}
 	reach := reach(solver.Pieces(n.before.FEN))
-	replies, err := solver.After(n.before.FEN, n.after.Move, reach-1)
+	tops := from.Best(reach)
+	replies, err := from.After(n.after.Move, reach-1)
 	if err != nil {
 		return tally{}, tally{}
 	}
-	tops, err := solver.Best(n.before.FEN, reach)
-	if err != nil {
-		return tally{}, tally{}
-	}
-	same, _ := solver.After(n.before.FEN, n.before.Best, reach-1)
+	same, _ := from.After(n.before.Best, reach-1)
+	answer, _ := from.After(n.after.Move+" "+n.after.Best, reach-2)
 	reach = min(len(replies)+1, len(tops))
 	if same != nil {
 		reach = min(reach, len(same)+1)
@@ -136,9 +147,12 @@ func (n narrator) count() (played, best tally) {
 		reply, top := replies[d-1], tops[d]
 		lost[d] = result{-reply.Gain, n.after.Move + " " + strings.Join(reply.Line, " "), reply.Runner}
 		won[d] = result{top.Gain, strings.Join(top.Line, " "), top.Runner}
-		// Prefer the engine's own move if it wins as much.
+		// Prefer the engine's own moves if they win as much.
 		if same != nil && -same[d-1].Gain >= top.Gain {
 			won[d] = result{-same[d-1].Gain, n.before.Best + " " + strings.Join(same[d-1].Line, " "), same[d-1].Runner}
+		}
+		if n.after.Best != "" && d > 1 && d-2 < len(answer) && answer[d-2].Gain <= lost[d].gain {
+			lost[d] = result{answer[d-2].Gain, n.after.Move + " " + n.after.Best + " " + strings.Join(answer[d-2].Line, " "), answer[d-2].Runner}
 		}
 	}
 	// Looking further must not change the verdict.
@@ -149,10 +163,14 @@ func (n narrator) count() (played, best tally) {
 	if first == reach || max(-lost[first].gain, won[first].gain) >= solver.Mate/2 {
 		return tally{}, tally{}
 	}
-	// The shortest line is the clearest, unless it misses part of the damage.
+	// The shortest line is the clearest, unless it misses part of the damage. A
+	// pawn that falls much later is not worth a longer line once a piece is lost,
+	// as long as the moves that decide it stay the same.
 	last := reach - 1
 	for d := first; d <= last; d++ {
-		if won[d].gain == won[last].gain && lost[d].gain == lost[last].gain {
+		later, more := won[last].gain-won[d].gain, lost[d].gain-lost[last].gain
+		same := begins(lost[d].line, lost[last].line, 2) && begins(won[d].line, won[last].line, 1)
+		if later == 0 && more == 0 || same && later >= 0 && more >= 0 && later+more <= (won[last].gain-lost[last].gain)/4 {
 			first = d
 			break
 		}
@@ -177,6 +195,12 @@ func (n narrator) count() (played, best tally) {
 	return settle(lost[first], 1), settle(won[first], 0)
 }
 
+// begins reports that two lines share their first moves.
+func begins(a, b string, moves int) bool {
+	x, y := strings.Fields(a), strings.Fields(b)
+	return len(x) >= moves && len(y) >= moves && slices.Equal(x[:moves], y[:moves])
+}
+
 // tally is a counted line and what it leaves, seen by the player who moved.
 type tally struct {
 	swing
@@ -194,7 +218,7 @@ func (n narrator) blame(lost, won tally) *Cause {
 		return nil
 	case won.net-lost.net > 1 && n.dropped() < 100:
 		return nil // The score hardly moves, so the piece is compensated.
-	case lost.net < 0:
+	case lost.net < 0 && (won.promotes(0) == "" || won.net <= -lost.net):
 		// Something was falling anyway. Only a clearly larger loss counts.
 		if won.net < 0 && won.net-lost.net < 2 || len(played) < 2 {
 			return nil
@@ -211,6 +235,11 @@ func (n narrator) blame(lost, won tally) *Cause {
 		if c.lost() && c.Kind != AllowedPromotion {
 			if at, by := fallen(played[0].next.Board(), played, 1, c.Piece); by != nil {
 				c.Square, c.Slip = at.String(), n.slip(played, lost.net, at, by)
+			}
+		}
+		if c.Piece == "pawn" {
+			if theme := n.squeezed(played, 1, won.net); theme != "" {
+				c.Theme, c.At, c.Slip = theme, c.From, ""
 			}
 		}
 	case won.promotes(0) != "":
@@ -234,6 +263,11 @@ func (n narrator) blame(lost, won tally) *Cause {
 				c.Kind, c.Theme, c.At, c.Square, c.Material = MissedCheck, Fork, c.From, target.String(), ""
 				c.Piece = kindName(board.Piece(target).Type())
 			}
+		}
+	}
+	if c.Kind == MissedPromotion || c.Kind == MissedMaterial && c.Piece == "pawn" {
+		if theme := n.squeezed(best, 0, lost.net); theme != "" {
+			c.Theme, c.At = theme, c.From
 		}
 	}
 	c.Line = numbered(line)

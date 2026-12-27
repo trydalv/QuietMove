@@ -58,6 +58,9 @@ func TestMissedChanceAgreesWithReason(t *testing.T) {
 		{&Cause{Kind: WonLess, Piece: "knight", Material: "a pawn"}, "Missed Chance"},
 		{&Cause{Kind: LostMaterial, Piece: "rook", Material: "a rook"}, "Blunder"},
 		{&Cause{Kind: NeededCastling, Move: "O-O"}, "Blunder"},
+		{&Cause{Kind: AllowedTrade, Ending: "drawn"}, "Blunder"},
+		{&Cause{Kind: MissedTrade, Move: "Rxe5", Ending: "won"}, "Missed Chance"},
+		{&Cause{Kind: MissedZugzwang, Move: "Kd6", Theme: Opposition}, "Missed Chance"},
 	} {
 		start := "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
 		r := Report{Positions: []Evaluation{

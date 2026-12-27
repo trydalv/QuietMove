@@ -52,6 +52,8 @@ Under **Library → Player stats**, select a player and color to see results, av
 
 **Player stats** also shows which mistakes a player repeats, such as leaving pieces where they can be taken or overlooking threats. Select a habit to see its moves with their explanations, open one in its game, or choose **Practice** to retry them one after another. The most expensive habit comes first.
 
+Two terms appear in explanations of pawn endings. In **zugzwang**, a player would be fine if they could pass, but every move makes things worse. The text then says that they run out of good moves. A king takes the **opposition** when it faces the other king with one square between them and the other side has to move. That king then has to give way.
+
 **Opponents** is how often the other players made the same mistake in these games. A mistake you make far more often than they do is your own. One that everybody makes says less about you.
 
 Only moves with a proven reason count, about a third of the costly ones. Ten games or more give a clearer picture. Games reviewed with an older version are left out until you choose **Update older reviews**, which analyzes them again in the background. Grades can change slightly.
