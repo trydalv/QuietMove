@@ -14,6 +14,30 @@ import (
 	"testing"
 )
 
+func TestGIFSaveSuggestions(t *testing.T) {
+	dir := t.TempDir()
+	name := "2026-12-24_Blitz_Zoë-vs-王.gif"
+	for _, suffix := range []string{"", "-1", "-2"} {
+		want := strings.TrimSuffix(name, ".gif") + suffix + ".gif"
+		if got := nextGIFName(dir, name); got != want {
+			t.Fatal(got)
+		}
+		if err := os.WriteFile(filepath.Join(dir, want), nil, 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, err := range []error{context.Canceled, errors.New("cancelled by user"), nil} {
+		h := desktopAssets(http.NotFoundHandler(), func(string) (string, error) { return ".", err })
+		r := httptest.NewRequest("POST", "/desktop/save?name="+name, strings.NewReader("GIF"))
+		r.Header.Set("X-Quiet-Move", "desktop")
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, r)
+		if w.Code != 204 {
+			t.Fatal(w.Code, w.Body.String())
+		}
+	}
+}
+
 func TestNativeSave(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "test.pgn")
 	chooseCount := 0
@@ -62,7 +86,8 @@ func TestStreamFlushAndDisconnect(t *testing.T) {
 		if len(frames) >= 2 {
 			return context.Canceled
 		}
-		frames = append(frames, bytes.Clone(p))
+		// Wails queues these slices without copying them.
+		frames = append(frames, p)
 		return nil
 	}
 	h := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -87,7 +112,8 @@ func TestDesktopGIF(t *testing.T) {
 		if len(p) > 64<<10 {
 			t.Fatal("frame too large")
 		}
-		frames = append(frames, bytes.Clone(p))
+		// Wails queues these slices without copying them.
+		frames = append(frames, p)
 		return nil
 	})
 	if len(frames) < 4 || len(frames[len(frames)-1]) != 0 {

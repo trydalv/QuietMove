@@ -9,9 +9,6 @@ import (
 	"regexp"
 	"strings"
 	"time"
-
-	"chessgif"
-	"chessgif/analysis"
 )
 
 // Only provider-owned URLs are constructed here. Never follow user-supplied URLs.
@@ -20,8 +17,6 @@ type publicSource struct {
 	slot   chan struct{}
 	retry  map[string]time.Time
 	cache  map[string]cachedResponse
-	games  broadcastRegistry
-	scores analysis.LiveCache
 }
 
 type cachedResponse struct {
@@ -95,49 +90,6 @@ func (s *publicSource) get(ctx context.Context, url, accept string) ([]byte, err
 	return body, nil
 }
 
-var gameID = regexp.MustCompile(`^[A-Za-z0-9]{8}$`)
-
-type broadcast struct {
-	Game        chessgif.GameInfo
-	Positions   []analysis.Position
-	PGN         string
-	Clocks      []string       `json:",omitempty"`
-	Evaluations map[int]string `json:",omitempty"`
-}
-
-var clockTag = regexp.MustCompile(`\[%clk ([0-9]+:[0-5][0-9]:[0-5][0-9])(?:\.[0-9]+)?\]`)
-var evalTag = regexp.MustCompile(`\[%eval\s+(#?[+-]?[0-9]+(?:\.[0-9]+)?)(?:,[0-9]+)?\]`)
-
-func liveGame(raw string) (broadcast, error) {
-	if !standard(raw) {
-		return broadcast{}, errors.New("Only standard chess games are supported.")
-	}
-	evals := map[int]string{}
-	clocks := map[int]string{}
-	ps, g, err := chessgif.CommentedPositions(raw, func(i int, comment string) {
-		if m := clockTag.FindStringSubmatch(comment); i > 0 && m != nil {
-			clocks[i] = strings.TrimPrefix(m[1], "0:")
-		}
-		if m := evalTag.FindStringSubmatch(comment); m != nil {
-			evals[i] = m[1]
-		}
-	})
-	if err != nil {
-		return broadcast{}, errors.New("No playable moves available yet. Check the game or try again shortly.")
-	}
-	b := broadcast{Game: g, Positions: ps, Evaluations: evals}
-	if len(clocks) > 0 {
-		b.Clocks = make([]string, len(ps)-1)
-		for i, clock := range clocks {
-			b.Clocks[i-1] = clock
-		}
-	}
-	if complete(g.Result) {
-		b.PGN = raw
-	}
-	return b, nil
-}
-
 func complete(result string) bool { return result == "1-0" || result == "0-1" || result == "1/2-1/2" }
 
 var variant = regexp.MustCompile(`(?mi)^\[Variant "([^"]+)"\]`)
@@ -149,40 +101,14 @@ func standard(p string) bool {
 
 func (s *publicSource) serve(w http.ResponseWriter, r *http.Request) {
 	var input struct {
-		ID, Provider, Player, Month, PGN string
-		Stream                           bool
-		Until                            int64
+		Provider, Player, Month string
+		Until                   int64
 	}
 	if json.NewDecoder(http.MaxBytesReader(w, r.Body, 160<<10)).Decode(&input) != nil {
 		http.Error(w, "Invalid request", 400)
 		return
 	}
-	var out any
-	var err error
-	if r.URL.Path == "/spectate" {
-		out, err = liveGame(input.PGN)
-	} else if r.URL.Path == "/round" {
-		s.round(w, r, input.ID, input.Stream)
-		return
-	} else if r.URL.Path == "/tournaments" {
-		var raw []byte
-		raw, err = s.get(r.Context(), "https://lichess.org/api/broadcast/top", "application/json")
-		if err == nil {
-			out, err = tournaments(raw)
-		}
-	} else if r.URL.Path == "/live" {
-		if !gameID.MatchString(input.ID) {
-			http.Error(w, "Use an eight-character Lichess game ID.", 400)
-			return
-		}
-		var raw []byte
-		raw, err = s.get(r.Context(), "https://lichess.org/game/export/"+input.ID+"?clocks=true&evals=false&opening=false", "application/x-chess-pgn")
-		if err == nil {
-			out, err = liveGame(string(raw))
-		}
-	} else {
-		out, err = s.profile(r.Context(), input.Provider, input.Player, input.Month, input.Until)
-	}
+	out, err := s.profile(r.Context(), input.Provider, input.Player, input.Month, input.Until)
 	if err != nil {
 		http.Error(w, err.Error(), 502)
 		return

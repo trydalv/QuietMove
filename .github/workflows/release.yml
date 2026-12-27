@@ -30,6 +30,9 @@ jobs:
           for cpu in Intel-AMD-x64 ARM64-Snapdragon; do
             base="dist/$version/QuietMove-Windows-$cpu"
             unzip "$base-$version.zip" -d "$cpu"
+            arch=amd64
+            if [[ "$cpu" == ARM64-* ]]; then arch=arm64; fi
+            GOOS=windows GOARCH="$arch" go build -trimpath -ldflags="-H=windowsgui -s -w" -o "$cpu/Upgrade.exe" ./scripts/upgrade
             makensis -NOCD -DSOURCE="$cpu" -DVERSION="$version" -DOUTPUT="$base-Setup-$version.exe" scripts/windows.nsi
           done
           cd "dist/$version"
@@ -114,6 +117,7 @@ jobs:
           if ((Start-Process -WindowStyle Hidden -FilePath $setup -ArgumentList '/S' -Wait -PassThru).ExitCode) { throw 'Install failed' }
           if ((Get-FileHash $installed).Hash -ne (Get-FileHash unpacked/QuietMove.exe).Hash) { throw 'Binary mismatch' }
           "QUIETMOVE_BINARY=$installed" >> $env:GITHUB_ENV
+          "QUIETMOVE_TEST_INSTALLER=$((Resolve-Path $setup).Path)" >> $env:GITHUB_ENV
       - name: Verify desktop resources, analysis, GIF export and interface workflows
         shell: bash
         run: |

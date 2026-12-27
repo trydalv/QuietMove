@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
 	"os"
@@ -15,6 +16,8 @@ import (
 )
 
 type saveDialog func(string) (string, error)
+
+var gifName = regexp.MustCompile(`^\d{4}-\d\d-\d\d_[\pL\pM\pN_-]+\.gif$`)
 
 var exportName = regexp.MustCompile(`^quiet-move-(game\.gif|analysis\.json|annotated\.pgn|(summary|evaluation)\.png|library-\d{4}-\d{2}-\d{2}\.json)$`)
 
@@ -38,7 +41,7 @@ func desktopAssets(h http.Handler, choose saveDialog) http.Handler {
 		}
 		if r.URL.Path == "/desktop/save" {
 			name := r.URL.Query().Get("name")
-			if r.Method != "POST" || !exportName.MatchString(name) {
+			if r.Method != "POST" || (!exportName.MatchString(name) && !gifName.MatchString(name)) || len(name) > 200 {
 				http.Error(w, "Invalid export name", 400)
 				return
 			}
@@ -48,11 +51,16 @@ func desktopAssets(h http.Handler, choose saveDialog) http.Handler {
 				return
 			}
 			dest, err := choose(name)
-			if err == nil && dest == "" {
+			// Wails on Windows returns an internal (unexported) cancellation error.
+			if (err == nil && (dest == "" || dest == ".")) || errors.Is(err, context.Canceled) || (err != nil && err.Error() == "cancelled by user") {
 				w.WriteHeader(http.StatusNoContent)
 				return
 			}
-			if err != nil || os.WriteFile(dest, raw, 0600) != nil {
+			if err != nil {
+				http.Error(w, "Could not open the save dialog.", 500)
+				return
+			}
+			if os.WriteFile(dest, raw, 0600) != nil {
 				http.Error(w, "Could not save file. Choose a writable folder and try again.", 500)
 				return
 			}
@@ -67,7 +75,7 @@ func desktopAssets(h http.Handler, choose saveDialog) http.Handler {
 // requests over Wails streams so progress, cancellation and live positions
 // work even for games that run for hours.
 func registerStreams(app *application.App, h http.Handler) {
-	for _, path := range []string{"/analyze", "/variation", "/round", "/broadcast-analysis", "/gif"} {
+	for _, path := range []string{"/analyze", "/variation", "/gif"} {
 		app.HandleStream(strings.TrimPrefix(path, "/"), func(c *application.StreamConn) {
 			defer c.Close()
 			payload, err := c.Receive()
@@ -117,7 +125,8 @@ func (send frameWriter) Write(b []byte) (int, error) {
 	n := 0
 	for len(b) > 0 {
 		size := min(len(b), 64<<10)
-		if err := send(b[:size]); err != nil {
+		// StreamConn.Send retains its slice while bufio reuses the buffer.
+		if err := send(bytes.Clone(b[:size])); err != nil {
 			return n, err
 		}
 		b = b[size:]

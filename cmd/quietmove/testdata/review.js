@@ -1,6 +1,10 @@
 const realFetch=window.fetch.bind(window)
 async function reviewChecks(){
  function check(ok,reason){if(!ok)throw Error(reason)}
+ const tags='[Date "2026.12.24"]\n[TimeControl "180+2"]\n'
+ check(gifFilename(tags)==='2026-12-24_Blitz.gif','missing speed')
+ check(gifFilename(tags+'[White "Zoë / X"]\n[Black "王"]')==='2026-12-24_Blitz_Zoë-X-vs-王.gif','unsafe name')
+ check(gifFilename('[Event "Rapid"]\n[Black "?"]',new Date(2026,11,24))==='2026-12-24_Rapid.gif','date fallback')
  const noop=()=>{}
  let prompts=0
  window.confirm=()=>{prompts++;return false}
@@ -16,88 +20,8 @@ async function reviewChecks(){
  check(replacePGN('1. d4 d5')&&prompts===2,'prompt after save')
  check(replacePGN('1. d4 d5')&&prompts===2,'prompt for identical text')
 
- el('liveAuto').checked=false
- el('cursor').value=1
- const live=liveAnalysis(),draw={annotate:noop}
- const game=played=>({Positions:[{fen:'start'},{fen:played,played}]})
- let release
- const pending=new Promise(resolve=>release=resolve)
- updates=async function*(){
-  await pending
-  yield {index:1,value:250,unit:'cp',advantage:0.6}
-  yield {index:0,value:25,unit:'cp',advantage:0.1}
- }
- live.update(game('e2e4'),{analysisID:'old'},draw,true)
- const search=el('runLive').onclick()
- live.update(game('d2d4'),{analysisID:'new'},draw,false)
- release()
- await search
- check(!el('liveScore').textContent&&el('searchState').textContent==='Automatic updates off','stale score')
- await el('runLive').onclick()
- check(el('liveScore').textContent.includes('+2.50'),'fresh score missing')
- live.stop()
-
- let display,payload,frames=0
- tournamentBrowser=fn=>{display=fn;return {close:noop}}
- spectator()
- const tour={id:'1',round:{ID:'round',Name:'Masters'},analysisID:'one',pgn:'1. e4 *'}
- const broadcast={Game:{white:'Alice',black:'Bob'},Positions:[
-  {fen:'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1',after:'Start'},
-  {fen:'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq e3 0 1',played:'e2e4',after:'1. e4'}
- ]}
- const raf=window.requestAnimationFrame
- window.requestAnimationFrame=()=>++frames
- updates=async function*(path,data){
-  if(path==='/variation'){payload=data;return}
-  for(let i=0;i<100;i++)yield {index:1,value:22,unit:'cp',advantage:.1}
- }
- display(broadcast,'Live',tour)
- if(matchMedia('(prefers-reduced-motion: reduce)').matches){
-  check(getComputedStyle(el('replay').querySelector('.man')).transitionDuration==='0s','piece motion still enabled')
-  check(getComputedStyle(el('meter').firstElementChild).transitionDuration==='0s','meter motion still enabled')
- }
- await el('runLive').onclick()
- check(frames===1,'graph redraws not batched: '+frames)
- window.requestAnimationFrame=raf
- let releaseLine,activeSearch
- const delayed=new Promise(resolve=>releaseLine=resolve)
- updates=async function*(path,data,signal){
-  payload=data
-  activeSearch=signal
-  if(!data.moves.length)yield {...broadcast.Positions[1],legal:['e7e5']}
-  await delayed
-  yield {lines:[{unit:'cp',value:500,depth:22,san:['e5']}],advantage:.9}
- }
- el('exploreLive').focus()
- el('exploreLive').click()
- await new Promise(resolve=>setTimeout(resolve,0))
- check(payload?.pgn===tour.pgn&&payload.ply===1,'wrong exploration source')
+ let activeSearch,payload
  const key=key=>document.activeElement.dispatchEvent(new KeyboardEvent('keydown',{key,bubbles:true,cancelable:true}))
- check(document.activeElement===el('replay'),'explore did not focus board')
- key('Enter')
- check(document.activeElement.getAttribute('aria-label')==='e7, Black pawn','wrong starting square')
- key('Enter')
- key('ArrowDown')
- key('ArrowDown')
- key('Enter')
- check(payload.moves.join()==='e7e5','keyboard move failed')
- display({...broadcast,Positions:[...broadcast.Positions,{fen:'rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq e6 0 2',after:'1... e5',played:'e7e5'}]},'Live',{...tour,pgn:'1. e4 e5 *',analysisID:'two'})
- check(el('cursor').max==='1'&&el('returnGame').textContent.includes('+1'),'snapshot moved')
- el('returnGame').click()
- check(activeSearch.aborted&&document.activeElement===el('exploreLive'),'snapshot search or focus leaked')
- releaseLine()
- await new Promise(resolve=>setTimeout(resolve,0))
- check(!el('lines').textContent.includes('+5.00'),'late engine result was displayed')
- el('flip').click()
- el('replay').focus()
- key('Enter')
- key('ArrowDown')
- check(document.activeElement.getAttribute('aria-label').startsWith('e3,'),'flipped keyboard direction')
- key('Escape')
- check(document.activeElement===el('replay'),'escape did not restore board focus')
- el('flip').click()
- check(el('cursor').value==='2'&&el('pgn').value==='1. d4 d5','failed to return to latest')
- el('stopFeed').click()
 
  const positions=[{bestMove:'e2e4',value:20},{after:'d4',value:-100,review:{side:'White',label:'Mistake',recommendedSAN:'e4'}}]
  const button=(text,onclick)=>Object.assign(document.createElement('button'),{textContent:text,onclick})

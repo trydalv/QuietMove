@@ -52,8 +52,9 @@ function saveFromLink(id){
   event.preventDefault()
   try{
    const a=el(id)
-   await saveFile(a.download,await (await fetch(a.href)).blob())
-  }catch(error){alert(error.message)}
+   const saved=await saveFile(a.download,await (await fetch(a.href)).blob())
+   if(id==='save')gifMessage(saved?'GIF saved.':'Save cancelled. Your GIF is still ready.')
+  }catch(error){if(id==='save')gifMessage(error.message,true);else alert(error.message)}
  }
 }
 saveFromLink('save')

@@ -14,7 +14,7 @@
 
 The module root keeps the original [Go API](../chessgif.go) and embeds the example PGN. Run commands from the repository root.
 
-To build the six archives locally, run `go run scripts/release.go v1.2.0-beta.1`. Packages and SHA-256 checksums appear in `dist/v1.2.0-beta.1/`. Updating `scripts/version.txt` on main triggers the [release workflow](../.github/workflows/release.yml). A `-beta.N` suffix creates a prerelease. A plain `vMAJOR.MINOR.PATCH` tag publishes the latest stable release after the six platform checks pass.
+To build the six archives locally, run `go run scripts/release.go v1.2.0-beta.2`. Packages and SHA-256 checksums appear in `dist/v1.2.0-beta.2/`. Updating `scripts/version.txt` on main triggers the [release workflow](../.github/workflows/release.yml). A `-beta.N` suffix creates a prerelease. A plain `vMAJOR.MINOR.PATCH` tag publishes the latest stable release after the six platform checks pass.
 
 ## Desktop packaging
 
@@ -24,6 +24,7 @@ The [release workflow](../.github/workflows/release.yml) builds two per-user Win
 version=$(cat scripts/version.txt)
 base="dist/$version/QuietMove-Windows-Intel-AMD-x64"
 unzip "$base-$version.zip" -d "$base"
+GOOS=windows GOARCH=amd64 go build -trimpath -ldflags="-H=windowsgui -s -w" -o "$base/Upgrade.exe" ./scripts/upgrade
 makensis -NOCD -DSOURCE="$base" -DVERSION="$version" -DOUTPUT="$base-Setup-$version.exe" scripts/windows.nsi
 ```
 

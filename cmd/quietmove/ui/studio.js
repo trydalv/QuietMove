@@ -1,18 +1,16 @@
 const el=id=>document.getElementById(id)
 /* desktop */
-// The broadcast subscription outlives a snapshot. Only position searches
-// belong to the active board mode and are cancelled on every transition.
+
 const boardMode=(()=>{
  let mode='review',search
  function cancel(){search?.abort();search=null}
  function set(next){
   cancel()
   mode=next
-  const live=next==='broadcast'||next==='snapshot'
-  const exploring=next==='explore'||next==='snapshot'
+
+  const exploring=next==='explore'
   const training=next==='practice'
-  el('results').classList.toggle('broadcast',live)
-  el('results').classList.toggle('frozen',next==='snapshot')
+
   el('results').classList.toggle('trainingGame',training)
   el('review').classList.toggle('training',training)
   el('review').classList.toggle('exploring',exploring)
@@ -21,8 +19,7 @@ const boardMode=(()=>{
  }
  return {
   set,cancel,
-  get live(){return mode==='broadcast'||mode==='snapshot'},
-  get frozen(){return mode==='snapshot'},
+
   get training(){return mode==='practice'},
   search(){cancel();search=new AbortController();return search}
  }
@@ -58,14 +55,31 @@ el('edit').onclick=()=>{
  if(!el('input').hidden)el('pgn').select()
 }
 function message(text,error=false,id='status'){el(id).textContent=text;el(id).className=error?'error':''}
+function gifFilename(pgn,now=new Date()){
+ const tags={}
+ for(const [,key,value] of pgn.matchAll(/^\s*\[(\w+)\s+"([^"\r\n]*)"\s*\]/gm))tags[key]=value.trim()
+ const local=[now.getFullYear(),now.getMonth()+1,now.getDate()].map(n=>String(n).padStart(2,'0')).join('-')
+ const date=[tags.Date,tags.UTCDate].map(v=>v?.replaceAll('.','-')).find(v=>
+  /^\d{4}-\d\d-\d\d$/.test(v)&&Number.isFinite(Date.parse(v))&&new Date(v).toISOString().startsWith(v))||local
+ const label=[tags.TimeClass,tags.Event].join(' ').match(/\b(bullet|blitz|rapid|classical|correspondence)\b/i)?.[1]
+ const clock=tags.TimeControl?.match(/^(\d+)(?:\+(\d+))?$/)
+ let speed='Game'
+ if(label)speed=label[0].toUpperCase()+label.slice(1).toLowerCase()
+ else if(clock){
+  const seconds=Number(clock[1])+40*Number(clock[2]||0)
+  speed=seconds<180?'Bullet':seconds<600?'Blitz':seconds<3600?'Rapid':'Classical'
+ }
+ const players=[tags.White,tags.Black].filter(v=>v&&!/^unknown$/i.test(v))
+  .map(v=>Array.from(v.replace(/[^\p{L}\p{M}\p{N}]+/gu,'-')).slice(0,20).join('').replace(/^-|-$/g,'')).filter(Boolean)
+ return [date,speed,...(players.length?[players.join('-vs-')]:[])].join('_')+'.gif'
+}
+
 function gifMessage(text,error=false){message(text,error,'gifStatus')}
 function link(id,blob){const a=el(id);if(a.href)URL.revokeObjectURL(a.href);a.href=URL.createObjectURL(blob);a.hidden=false}
 function hint(){
  el('hint').textContent=el('pgn').value.trim()?'Choose Create GIF to preview your game.':'Paste a PGN or load the sample game.'
 }
-let lastReview=null,stopWatching=()=>{}
-// A broadcast hides the editor without replacing its contents. Only a
-// successful save or a recoverable source makes the text safe to discard.
+
 let cleanPGN=''
 function markSaved(pgn){
  if(el('pgn').value.trim()===pgn.trim())cleanPGN=pgn.trim()
@@ -81,7 +95,7 @@ function replacePGN(pgn,recoverable=false){
  return true
 }
 el('home').onclick=()=>{
- if(boardMode.live)el('stopFeed').click()
+
  if(!el('results').hidden)leaveVariation()
  setEditor(el('results').hidden)
  el('export').open=false
@@ -89,8 +103,7 @@ el('home').onclick=()=>{
 }
 function reset(){
  el('gifFrom').value=el('gifTo').value=''
- stopWatching()
- lastReview=null
+
  leaveVariation()
  for(const side of ['White','Black']){
   const field=el(side.toLowerCase()+'Elo')
@@ -239,7 +252,7 @@ function plotEvaluation(chart,values,index){
   c.beginPath();c.arc(x(index),y(index),5,0,Math.PI*2);c.fill()
 }
 function report(data,hit,sample,stored=false,storedID){
- lastReview=data
+
  leaveVariation()
  const opening=identifyOpening(data),jump=el('openingMove')
  jump.hidden=!opening
@@ -423,7 +436,7 @@ async function run(action){
    return
   }
  }
- const controls=document.querySelectorAll('#openLibrary,#watch,#profiles,#edit,#input button:not(#cancel),textarea,select,input,#export button,#downloadRecap')
+ const controls=document.querySelectorAll('#openLibrary,#profiles,#edit,#input button:not(#cancel),textarea,select,input,#export button,#downloadRecap')
  const controller=new AbortController()
  controls.forEach(c=>c.disabled=true)
  try{
@@ -470,7 +483,24 @@ async function run(action){
   bytes+=value.length
   gifMessage('Encoding GIF · '+(bytes/1048576).toFixed(1)+' MiB')
  }
- link('save',new Blob(chunks,{type:'image/gif'}));el('preview').src=el('save').href;el('preview').hidden=false
+ const blob=new Blob(chunks,{type:'image/gif'})
+ const url=URL.createObjectURL(blob)
+ try{
+  const image=new Image()
+  image.src=url
+  await image.decode()
+  controller.signal.throwIfAborted()
+ }catch(error){
+  URL.revokeObjectURL(url)
+  throw Error('The GIF could not be previewed. Please try again.')
+ }
+ const save=el('save')
+ if(save.href)URL.revokeObjectURL(save.href)
+ save.href=url
+ save.download=gifFilename(payload.pgn)
+ save.hidden=false
+ el('preview').src=url
+ el('preview').hidden=false
  const seconds=Number(res.headers.get('X-Duration-Ms'))/1000
  gifMessage('GIF ready · '+seconds+' s per loop · '+el('size').value+' px board'+(analyzed?(res.headers.get('X-Cache')==='hit'?' · Cached analysis':' · New analysis saved'):''))
  }else report(await res.json(),res.headers.get('X-Cache')==='hit',sample)

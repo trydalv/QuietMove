@@ -1,4 +1,3 @@
-#results.frozen #history,.broadcast #critical,.broadcast #keepLine{display:none}
 #note{height:84px;margin-bottom:4px}
 #savedLines button{margin:4px 3px 0 0}
 #studyNotes{margin-top:12px}
@@ -281,31 +280,6 @@ input[type=number]{border:1px solid var(--border);border-radius:7px;background:v
 #trend button:hover i{background:var(--accent)}
 #breakdown{white-space:pre-wrap;font-size:13px;color:var(--muted)}
 .remote [hidden],#bookPanel[hidden],#openingMove[hidden]{display:none!important}
-#tourTabs{display:flex;gap:4px;margin-bottom:10px;background:var(--panel);border-radius:10px;padding:4px}
-#tourTabs button{flex:auto;padding:9px 3px;border-radius:7px;color:var(--muted);font-size:13px}
-#tourTabs button[aria-pressed=true]{background:#28604c;color:white}
-#tours,#roundGames{max-height:49dvh;overflow:auto;overscroll-behavior:contain}
-#tours>button,#tours>article{display:block;text-align:left;padding:14px 6px;border-bottom:1px solid var(--border);width:100%;color:var(--ink);font-size:15px}
-#tours>button:hover,#roundGames article:hover{background:var(--panel);text-decoration:none}
-#tours .live strong:before{content:"";display:inline-block;width:8px;height:8px;background:#49af79;border-radius:50%;margin-right:8px}
-#tours span,#tours time{display:block;color:var(--muted);font-size:13px;font-weight:400;margin-top:5px}
-#tours time{color:var(--accent);font-weight:650}
-#manualLink{margin:14px 0 0;padding:0;border:none;background:transparent}
-#manualLink summary{font-size:14px;color:var(--accent);cursor:pointer}
-#watchForm,#allTournaments{margin-top:12px}
-#roundTitle{margin:10px 0 0;font-size:17px}
-#boardFilter{width:100%;color:var(--ink);background:var(--panel);border:1px solid var(--border);border-radius:8px;font:inherit;padding:8px;margin-bottom:8px}
-#roundGames article{display:flex;align-items:center;border-bottom:1px solid var(--border);padding:6px 0}
-.playerStar{display:block;width:34px;height:30px;font-size:20px;color:var(--muted)}
-.playerStar[aria-pressed=true]{color:#cb982d}
-.pairing{display:grid;grid-template-columns:minmax(0,1fr) auto;flex:1;text-align:left;align-items:center;color:var(--ink)}
-.pairing span{line-height:30px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.pairing span:before{content:"";display:inline-block;width:9px;height:9px;border-radius:50%;border:1px solid #89988e;background:white;margin-right:7px}
-.pairing .Black:before{background:#151a18}
-.pairing small{display:block;font-size:11px;font-weight:500}
-.pairing small:before{display:none}
-.pairing em{font-weight:400;font-style:normal;font-size:13px;color:var(--muted)}
-.pairing strong{grid-area:1/2/3/3;background:var(--soft);color:var(--accent);padding:5px 9px;border-radius:8px;font-size:13px}
 #publicFilters{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
 #publicFilters select{font-size:14px;flex-grow:1}
 #filterPublic{flex:2 1 140px;min-width:110px;padding:9px;background:var(--panel);color:var(--ink);border:1px solid var(--border);border-radius:8px;font:inherit}
@@ -320,49 +294,8 @@ dialog.remote{width:min(560px,95vw);max-height:92dvh;padding:20px;background:var
 .remote form{display:flex;gap:8px;flex-wrap:wrap}
 .remote form input{flex:1;min-width:108px}
 .remote form input,.remote select{color:var(--ink);background:var(--panel);border:1px solid var(--border);border-radius:8px;padding:9px;font:inherit;width:auto}
-.remote form button,#loadFinished{padding:10px 14px;background:#28604c;color:white;border-radius:8px}
+.remote form button{padding:10px 14px;background:#28604c;color:white;border-radius:8px}
 .trainingGame #openingMove{display:none}
-#broadcastBar[hidden],#broadcastInfo[hidden],#finishTools[hidden]{display:none}
-#results.broadcast>:not(#broadcastBar,#study,#history),#results.broadcast~#export,
-.broadcast #insight,.broadcast #filters,.broadcast #columns,.broadcast #review>.row:last-child,
-.broadcast:not(.showLiveGraph) #history>:not(#cursor),.broadcast:not(.showLiveBar) #meter,.broadcast .player strong:before{display:none!important}
-.broadcast:not(.showLiveBar) #surface{grid-template-columns:0 20px minmax(0,1fr)}
-.broadcast.showLiveGraph #history p{display:none}
-#liveAnalysis[hidden],#liveSearch[hidden],#liveSettings[hidden],.broadcast #study [hidden]{display:none!important}
-#liveAnalysis{border-top:1px solid var(--border);margin-top:10px;padding-top:8px}
-#liveScore{font-size:15px;color:var(--ink);font-variant-numeric:tabular-nums}
-#spectatorMode{background:var(--card);border-radius:7px;padding:7px 10px;font-size:13px}
-#spectatorMode[aria-pressed=true]{background:#28604c;color:white}
-#liveSearch{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:6px;margin-top:6px;font-size:13px;color:var(--muted)}
-#broadcastInfo #liveSettings{margin:9px 0 0}
-#liveSettings summary{color:var(--accent)}
-#liveSettings>label{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:10px 0}
-#liveBudget{width:auto;padding:6px;margin:0}
-#liveOptions{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:9px}
-#liveOptions label{display:flex;align-items:center;gap:6px;cursor:pointer;font-size:13px;font-weight:500}
-#broadcastInfo #liveSettings p{font-size:12px}
-.broadcast #rows .grade{margin-left:6px;background:none;padding:0}
-.broadcast #rows .grade:before{margin:0;vertical-align:middle}
-#results.broadcast #study td:nth-child(4),#results.broadcast #study th:nth-child(4){display:table-cell}
-.broadcast #ranks{grid-column:2}
-.broadcast #replay{grid-column:3}
-.broadcast #history{margin:12px 0 0}
-.broadcast .player.onMove{box-shadow:inset 3px 0 var(--accent)}
-.broadcast .player strong{color:var(--accent)}
-#broadcastBar h2{flex:1;min-width:140px}
-#broadcastInfo{background:var(--panel);padding:12px 14px;border-radius:10px}
-#broadcastInfo .row{margin:0}
-#broadcastInfo p{margin:8px 0 0;font-size:14px}
-#broadcastInfo #liveStatus{color:var(--ink)}
-#broadcastOpening{font-weight:600}
-#broadcastOpening:empty{display:none}
-#catchUp,#changeMatch,#stopFeed,#finishTools button{padding:8px 10px;border-radius:8px;background:var(--soft)}
-#finishTools{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
-#finishTools #analyzeFinished,#catchUp{background:#28604c;color:white}
-#broadcastInfo+#practice{margin:0}
-.broadcast .table{margin-top:8px}
-.broadcast #rows td:nth-child(3){font-variant-numeric:tabular-nums}
-#pickerStatus:empty{display:none}
 #imports[open]{display:flex;flex-direction:column}
 #imports:has(#profileResult:not([hidden]))>p:first-of-type,#importStatus:empty{display:none}
 #lookup{margin:12px 0}

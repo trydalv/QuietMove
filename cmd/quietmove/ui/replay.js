@@ -92,7 +92,7 @@ function describeMove(previous,p){
  }
 }
 
-function setupReplay(positions,values,livePosition,broadcast) {
+function setupReplay(positions,values) {
  const frames=snapshots(positions),board=el('replay'),rows=el('rows').rows
  const slider=el('cursor'),list=el('rows').closest('.table')
  let end=positions.length-1
@@ -162,8 +162,8 @@ function setupReplay(positions,values,livePosition,broadcast) {
   board,tiles,men,positions,frames,paint,place,values,
   orientSquare:sq=>flipped?63-sq:sq,
   current:()=>current,
-  getPGN:()=>broadcast?broadcast.pgn():el('pgn').value,
-  restore:()=>broadcast?.resume()||show(current,true)
+  getPGN:()=>el('pgn').value,
+  restore:()=>show(current,true)
  })
  leaveVariation=variation.exit
  el('flip').onclick=()=>{
@@ -202,15 +202,6 @@ function setupReplay(positions,values,livePosition,broadcast) {
    symbol.className='grade '+p.review.label.replaceAll(' ','')
    place(badge,to)
   }
-  if(livePosition&&!variation.active){
-   el('current').textContent=p.after
-   board.setAttribute('aria-label','Broadcast · '+p.after)
-   if(captured!==lastFrame?.captured)showCaptures(captured)
-   lastFrame=frame
-   el('first').disabled=el('prev').disabled=index===0
-   el('last').disabled=el('next').disabled=index===last
-   return
-  }
   const score=p.unit||p.terminal?scoreText(p):'…'
   el('current').textContent=p.after+' · '+score
   if(!el('practice').hidden)el('current').textContent=p.fen.split(' ')[1]==='w'?'White to move':'Black to move'
@@ -228,8 +219,8 @@ function setupReplay(positions,values,livePosition,broadcast) {
   variation.clear()
   const p=positions[index],previous=positions[index-1]
   paint(p,frames[index],values[index],index,end)
-  if(livePosition)livePosition(index)
-  else describeMove(previous,p)
+
+  describeMove(previous,p)
   el('explore').disabled=!!p.terminal
   el('tryBest').hidden=!previous||previous.bestMove===p.played
   el('tryBest').textContent='Try '+(p.review?.recommendedSAN||'')
@@ -248,19 +239,6 @@ function setupReplay(positions,values,livePosition,broadcast) {
    if(bounds.top<top)list.scrollTop+=bounds.top-top-1
    else if(bounds.bottom>view.bottom)list.scrollTop+=bounds.bottom-view.bottom+1
   }
- }
- if(livePosition)show.refresh=next=>{
-  positions.splice(0,positions.length,...next)
-  frames.splice(0,frames.length,...snapshots(positions))
-  end=positions.length-1
- }
- if(livePosition)show.annotate=(index,grade,move)=>{
-  badge.hidden=!grade
-  if(grade){
-   symbol.className='grade '+grade.replaceAll(' ','')
-   place(badge,frames[index].to)
-  }
-  variation.arrow(move)
  }
  return show
 }

@@ -2,17 +2,17 @@
 
 Review a PGN with local Stockfish analysis, retry mistakes and export a looping GIF. Quiet Move runs in its own desktop window.
 
-## Download Quiet Move · v1.2.0-beta.1
+## Download Quiet Move · v1.2.0-beta.2
 
 | System | Choose your processor |
 | --- | --- |
-| **Windows** · `.exe` | [![Download the Windows installer for Intel or AMD x64](docs/media/download-windows-x64.svg)](https://github.com/trydalv/QuietMove/releases/download/v1.2.0-beta.1/QuietMove-Windows-Intel-AMD-x64-Setup-v1.2.0-beta.1.exe) [![Download the Windows installer for Snapdragon or other ARM64 processors](docs/media/download-windows-arm64.svg)](https://github.com/trydalv/QuietMove/releases/download/v1.2.0-beta.1/QuietMove-Windows-ARM64-Snapdragon-Setup-v1.2.0-beta.1.exe) |
-| **macOS** · `.dmg` | [![Download the universal Mac installer for Apple M-series and Intel Macs](docs/media/download-mac-universal.svg)](https://github.com/trydalv/QuietMove/releases/download/v1.2.0-beta.1/QuietMove-Mac-Universal-v1.2.0-beta.1.dmg) |
-| **Linux** · `.tar.gz` | [![Download Quiet Move for Linux on Intel or AMD x86_64](docs/media/download-linux-x64.svg)](https://github.com/trydalv/QuietMove/releases/download/v1.2.0-beta.1/QuietMove-Linux-Intel-AMD-x64-v1.2.0-beta.1.tar.gz) [![Download Quiet Move for Linux ARM64 or aarch64](docs/media/download-linux-arm64.svg)](https://github.com/trydalv/QuietMove/releases/download/v1.2.0-beta.1/QuietMove-Linux-ARM64-v1.2.0-beta.1.tar.gz) |
+| **Windows** · `.exe` | [![Download the Windows installer for Intel or AMD x64](docs/media/download-windows-x64.svg)](https://github.com/trydalv/QuietMove/releases/download/v1.2.0-beta.2/QuietMove-Windows-Intel-AMD-x64-Setup-v1.2.0-beta.2.exe) [![Download the Windows installer for Snapdragon or other ARM64 processors](docs/media/download-windows-arm64.svg)](https://github.com/trydalv/QuietMove/releases/download/v1.2.0-beta.2/QuietMove-Windows-ARM64-Snapdragon-Setup-v1.2.0-beta.2.exe) |
+| **macOS** · `.dmg` | [![Download the universal Mac installer for Apple M-series and Intel Macs](docs/media/download-mac-universal.svg)](https://github.com/trydalv/QuietMove/releases/download/v1.2.0-beta.2/QuietMove-Mac-Universal-v1.2.0-beta.2.dmg) |
+| **Linux** · `.tar.gz` | [![Download Quiet Move for Linux on Intel or AMD x86_64](docs/media/download-linux-x64.svg)](https://github.com/trydalv/QuietMove/releases/download/v1.2.0-beta.2/QuietMove-Linux-Intel-AMD-x64-v1.2.0-beta.2.tar.gz) [![Download Quiet Move for Linux ARM64 or aarch64](docs/media/download-linux-arm64.svg)](https://github.com/trydalv/QuietMove/releases/download/v1.2.0-beta.2/QuietMove-Linux-ARM64-v1.2.0-beta.2.tar.gz) |
 
 **Windows with AMD Ryzen or Intel Core?** Choose the first button, **Intel or AMD (x64)**. If unsure, check **Settings → System → About → System type**. On Linux, run `uname -m` and match the result above.
 
-[Installation and upgrades](#standalone-app) · [Checksums](https://github.com/trydalv/QuietMove/releases/download/v1.2.0-beta.1/SHA256SUMS.txt) · [Portable builds and release notes](https://github.com/trydalv/QuietMove/releases/tag/v1.2.0-beta.1) · [All releases](https://github.com/trydalv/QuietMove/releases)
+[Installation and upgrades](#standalone-app) · [Checksums](https://github.com/trydalv/QuietMove/releases/download/v1.2.0-beta.2/SHA256SUMS.txt) · [Portable builds and release notes](https://github.com/trydalv/QuietMove/releases/tag/v1.2.0-beta.2) · [All releases](https://github.com/trydalv/QuietMove/releases)
 
 ## See Quiet Move in action
 
@@ -35,7 +35,7 @@ The board, game library, Stockfish and GIF export run on your computer. No accou
 - **macOS** — Open the universal DMG and drag Quiet Move into Applications.
 - **Linux** — Extract the archive and run `./QuietMove`.
 
-Windows needs the WebView2 Runtime. Linux needs GTK 4 and WebKitGTK 6.0. On Linux ARM64, install Stockfish with your package manager. On other supported targets the first launch downloads and verifies Stockfish 18. Use **Engine** to check progress. Profile imports and live broadcasts also require a connection.
+Windows needs the WebView2 Runtime. Linux needs GTK 4 and WebKitGTK 6.0. On Linux ARM64, install Stockfish with your package manager. On other supported targets the first launch downloads and verifies Stockfish 18. Use **Engine** to check progress. Optional profile imports require a connection. Windows Setup offers to close the installed app before upgrading.
 
 These builds lack publisher signing and Apple notarization. Compare your download with the release’s SHA256SUMS.txt before running it. Your system may warn or block launch.
 
@@ -45,7 +45,7 @@ These builds lack publisher signing and Apple notarization. Compare your downloa
 
 - [Review moves and understand grades](docs/guide.md#move-review)
 - [Practice mistakes across saved games](docs/guide.md#training)
-- [Watch classical broadcasts](docs/guide.md#live-board) or [import public games](docs/guide.md#import)
+- [Import public games](docs/guide.md#import)
 - [Save notes and share games](docs/guide.md#notes-variations-and-sharing)
 - [Use keyboard controls](docs/guide.md#keyboard-controls)
 

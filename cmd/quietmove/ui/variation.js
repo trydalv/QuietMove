@@ -46,7 +46,7 @@ function setupVariation({board,tiles,men,positions,frames,paint,place,values,ori
   index=0
   const p=positions[base]
   trail=[{p:{...p},frame:frames[base],advantage:values[base]}]
-  if(!practice.active)boardMode.set(boardMode.live?'snapshot':'explore')
+  if(!practice.active)boardMode.set('explore')
   el('origin').textContent=(base?'After '+p.after:'From the starting position')+
    (positions[base+1]?' · Game continued with '+positions[base+1].after:'')
   redraw()
@@ -58,8 +58,7 @@ function setupVariation({board,tiles,men,positions,frames,paint,place,values,ori
   if(!trail.length&&!practice.active)return
   const focus=practice.active?el('train'):returnFocus
   const hadTrail=trail.length>0
-  if(!boardMode.frozen)boardMode.set(boardMode.live?'broadcast':'review')
-  else boardMode.cancel()
+  boardMode.set('review')
   clear()
   trail=[]
   waiting=false
@@ -348,7 +347,6 @@ function setupVariation({board,tiles,men,positions,frames,paint,place,values,ori
   }
   if(e.repeat||drag||waiting||position().terminal)return
   const announce=text=>el('boardAnnouncement').textContent=text
-  if(boardMode.live&&!trail.length){announce('Choose Explore position to play moves on a tournament board.');return}
   if(practice.active&&(!trail.length||index||practice.locked))return
   const sq=orientSquare(at)
   if(ours(sq)){
@@ -369,7 +367,6 @@ function setupVariation({board,tiles,men,positions,frames,paint,place,values,ori
   board.setPointerCapture(e.pointerId)
   if(e.button===2){drag={from,mark:true};return}
   marks.replaceChildren()
-  if(boardMode.live&&!trail.length)return
   if(position().terminal)return
   if(!ours(from)){drop(from);return}
   if(!trail.length)enter(current())

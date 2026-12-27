@@ -26,6 +26,7 @@ func TestReviewBrowser(t *testing.T) {
 		t.Fatal(err)
 	}
 	// Keep the real embedded DOM and handlers, replacing just startup sample loading.
+	page = bytes.Replace(page, []byte("<script>"), []byte(`<script>window.onerror=(msg,url,line,col,e)=>fetch('/done',{method:'POST',body:msg+' '+line+' '+e?.stack})</script><script>`), 1)
 	start := bytes.LastIndex(page, []byte("run('sample')"))
 	if start < 0 {
 		t.Fatal("missing startup call")

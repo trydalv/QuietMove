@@ -8,7 +8,6 @@ try{if(localStorage.getItem('studioDark')==='false')document.documentElement.cla
 <style>/* studio style */</style>
 <header><button type="button" id="home" aria-label="Quiet Move — Back to review" title="Back to review"><img src="/quiet-move.svg" alt="" width="40" height="40">Quiet Move</button><small>Desktop</small>
 <button id="engineInfo" aria-haspopup="dialog">Engine</button>
-<button id="watch" aria-haspopup="dialog">Live board</button>
 <button id="profiles" aria-haspopup="dialog">Import</button>
 <button id="openLibrary" aria-haspopup="dialog">Library</button>
 <button id="edit" hidden aria-expanded="true" aria-controls="input">Edit PGN</button>
@@ -53,27 +52,6 @@ try{if(localStorage.getItem('studioDark')==='false')document.documentElement.cla
 <div id="moments"></div>
 </div>
 </section>
-</dialog>
-<dialog id="viewer" class="remote" aria-labelledby="watchTitle">
-<div class="row"><h2 id="watchTitle">Live board</h2><button id="stopWatch">Close</button></div>
-<div id="matchPicker">
-<section id="schedule">
-<p>Featured classical tournaments · 60 min or longer</p>
-<div id="tourTabs"><button data-view="live" aria-pressed="true">Live</button><button data-view="upcoming" aria-pressed="false">Upcoming</button><button data-view="finished" aria-pressed="false">Recently finished</button></div>
-<div id="tours"></div>
-<details id="manualLink"><summary>Watch a Lichess game by link</summary>
-<form id="watchForm"><input id="matchID" aria-label="Lichess game link or ID" required placeholder="Lichess game link or ID" autocomplete="off"><button>Watch</button></form>
-<p>Manual links can use any time control. Moves may be delayed.</p></details>
-</section>
-<section id="roundPicker" hidden>
-<button id="allTournaments">← Tournaments</button>
-<h3 id="roundTitle"></h3>
-<p id="roundDetail"></p>
-<input type="search" id="boardFilter" placeholder="Find a player or board" aria-label="Find a player or board">
-<div id="roundGames"></div>
-</section>
-</div>
-<p id="pickerStatus" role="status"></p>
 </dialog>
 <dialog id="imports" class="remote" aria-labelledby="importTitle">
 <div class="row"><h2 id="importTitle">Import a game</h2><button id="closeImport">Close</button></div>
@@ -120,10 +98,6 @@ try{if(localStorage.getItem('studioDark')==='false')document.documentElement.cla
 <div id="status" role="status"></div>
 </section>
 <section id="results" hidden>
-<div id="broadcastBar" class="row" hidden>
-<h2 id="broadcastName"></h2>
-<button id="changeMatch">All boards</button><button id="stopFeed">Back to review</button>
-</div>
 <div class="row"><h2 id="summary"></h2><button id="train">Retry mistakes</button><button id="saveGame">Save game</button><a id="json" download="quiet-move-analysis.json">Save JSON…</a></div>
 <button id="openingMove" hidden></button>
 <p id="storageNotice" hidden role="status"></p>
@@ -147,31 +121,6 @@ try{if(localStorage.getItem('studioDark')==='false')document.documentElement.cla
 <small id="boardKeys">Enter to browse squares · Arrows to move · Enter to select · Esc to cancel</small>
 <span id="boardAnnouncement" role="status"></span></div>
 <div id="review">
-<section id="broadcastInfo" hidden>
-<div class="row"><strong id="liveStatus" role="status"></strong><button id="catchUp">Latest</button><button id="exploreLive" hidden>Explore position</button></div>
-<p id="broadcastOpening"></p>
-<div id="liveAnalysis" hidden>
-<div class="row"><strong id="liveScore"></strong><button id="spectatorMode" aria-pressed="false">Spectator mode</button></div>
-<div id="liveSearch"><span id="liveDepth"></span><span id="searchState" role="status"></span><button id="runLive" hidden>Evaluate</button></div>
-<details id="liveSettings"><summary>Live analysis settings</summary>
-<label>Stockfish search per position<select id="liveBudget">
-<option value="80">Quick · 80 ms</option><option value="200" selected>Balanced · 200 ms</option><option value="600">Deeper · 600 ms</option>
-</select></label>
-<div id="liveOptions">
-<label><input type="checkbox" id="liveBar" checked>Evaluation bar</label>
-<label><input type="checkbox" id="liveNumber" checked>White’s score</label>
-<label><input type="checkbox" id="liveGraph" checked>History graph</label>
-<label><input type="checkbox" id="liveGrades" checked>Move grades</label>
-<label><input type="checkbox" id="livePick">Engine pick</label>
-<label><input type="checkbox" id="liveArrow">Best move arrow</label>
-<label><input type="checkbox" id="liveAuto" checked>Automatic updates</label>
-</div>
-<p>Live grades use one Stockfish pass. The completed review checks critical moves again.</p>
-</details>
-</div>
-<div id="finishTools" hidden><button id="analyzeFinished">Analyze game</button><button id="loadFinished">Load completed PGN</button></div>
-<p id="liveHelp">Right-drag to draw arrows or right-click to mark squares. Analysis unlocks after the game ends.</p>
-</section>
 <section id="practice" hidden>
 <div class="row"><h2>Retry mistakes</h2><button id="endTraining">Back to game</button></div>
 <div id="choices"></div>

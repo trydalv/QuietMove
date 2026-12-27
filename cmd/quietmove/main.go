@@ -48,12 +48,6 @@ var libraryJS []byte
 //go:embed ui/public.js
 var publicJS []byte
 
-//go:embed ui/tournaments.js
-var tournamentJS []byte
-
-//go:embed ui/live.js
-var liveJS []byte
-
 //go:embed book/openings.json
 var openings []byte
 
@@ -97,8 +91,7 @@ func studioPage() ([]byte, error) {
 	js = bytes.Replace(js, []byte("/* practice code */"), practiceJS, 1)
 	js = bytes.Replace(js, []byte("/* library code */"), libraryJS, 1)
 	js = bytes.Replace(js, []byte("/* public games */"), publicJS, 1)
-	js = bytes.Replace(js, []byte("/* tournaments */"), tournamentJS, 1)
-	js = bytes.Replace(js, []byte("/* live analysis */"), liveJS, 1)
+
 	js = bytes.Replace(js, []byte("[/* opening positions */]"), openings, 1)
 	html := bytes.Replace(page, []byte("/* studio style */"), stylesCSS, 1)
 	return bytes.Replace(html, []byte("/* studio script */"), js, 1), nil
@@ -114,7 +107,7 @@ func (s *workspace) handler() http.Handler {
 		panic(err)
 	}
 	busy := make(chan struct{}, 1)
-	background := make(chan struct{}, 1)
+
 	rendering := make(chan struct{}, 1)
 	source := newSource()
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -163,7 +156,7 @@ func (s *workspace) handler() http.Handler {
 			w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 			io.WriteString(w, chessgif.SamplePGN)
 			return
-		case "/validate", "/gif", "/analyze", "/recap", "/variation", "/live", "/profile", "/tournaments", "/round", "/spectate", "/broadcast-analysis":
+		case "/validate", "/gif", "/analyze", "/recap", "/variation", "/profile":
 		default:
 			http.NotFound(w, r)
 			return
@@ -173,10 +166,7 @@ func (s *workspace) handler() http.Handler {
 			return
 		}
 		switch r.URL.Path {
-		case "/broadcast-analysis":
-			source.analyzeBroadcast(w, r, engine, background)
-			return
-		case "/live", "/profile", "/tournaments", "/round", "/spectate":
+		case "/profile":
 			source.serve(w, r)
 			return
 		}

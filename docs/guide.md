@@ -96,18 +96,6 @@ Reviews match the first 50 half-moves from the standard starting position agains
 
 Run `go generate ./cmd/quietmove` to regenerate `openings.json` and `branches.json` from the pinned module's `opening/eco_lichess.tsv`. The generator checks the legality of every move and verifies the final position of every line. The desktop app loads the embedded continuation index when exploring.
 
-## Public games
-
-## Live board
-
-Choose **Live**, **Upcoming** or **Recently finished**. The schedule uses [featured Lichess broadcasts](https://lichess.org/broadcast) in tiers 3 and above, with a recognizable starting time of at least 60 minutes. Named rapid, blitz, bullet, computer and playoff events are excluded. Incomplete metadata can hide a qualifying event. Upcoming times are local. The schedule refreshes every five minutes while browsing broadcasts.
-
-Select a round and a pairing. Starred players, ongoing games and boards featuring a player rated 2600 or higher take priority. Stars match player names and stay in Quiet Move. Search by player or board number. A [round stream](https://github.com/lichess-org/api/blob/master/doc/specs/tags/broadcasts/api-stream-broadcast-round-broadcastRoundId-pgn.yaml) brings in moves as they arrive. The app falls back to a snapshot every 15 seconds on disconnect. Manual Lichess links or eight-character IDs support all speeds and use delayed 15-second polling.
-
-Games open on the main analysis board. Flip, draw arrows, click move rows or use the slider and arrow keys. Recorded clocks appear when supplied. Use **Explore position** to try a line on a tournament board while new moves arrive. **Return to latest** rejoins the current game. **Latest** rejoins the action. **All boards** switches games within a tournament. **Back to review** stops the feed and restores your prior recorded position. Finished games offer **Analyze game** and **Load completed PGN**.
-
-Public tournament boards show broadcast evaluations when available. Local Stockfish starts with the newest position and works backwards, reusing positions in memory at the same search budget. Scores are from White's perspective. Live grades are preliminary and may change in a full review. Adjust the search time, automatic updates, bar, score, graph and grades independently. The engine pick and arrow are off by default. **Spectator mode** stops analysis and hides evaluations. Manual game links stay spectator-only until the game ends.
-
 ## Import
 
 Look up a public username. Choose [Chess.com](https://www.chess.com/news/view/published-data-api) for monthly archives or [Lichess](https://github.com/lichess-org/api/blob/master/doc/specs/tags/games/api-games-user-username.yaml) for batches of 20 games. **Load older games** appends another batch. The list includes completed standard chess games with PGNs up to 100 KiB. Filter by the profile player's color and result, or search names, dates, time controls and opening labels. Search results stay in this tab until you change the search or reload.
@@ -117,6 +105,10 @@ Select a game to load the editor for analysis or GIF export. **Open review** res
 Use **Library → Export backup** to move reviews between installations. Keep the JSON file private. **Import backup** checks the PGNs against the recorded positions locally before adding missing reviews. It skips duplicates and never replaces your current games. The separate engine cache retains up to 256 MiB of reports after successful writes. **Engine → Clear analysis cache** leaves your library and Stockfish installed.
 
 Quiet Move sends the requested game ID, TV request or username and archive selection to the relevant provider. It does not upload the PGN editor, library or engine output. Profile responses are reused for five minutes in server memory, capped at 24 MiB total. Individual responses are limited to 16 MiB. Requests run serially and a rate limit pauses requests to that provider for a minute. Offline PGN review and GIF export remain available.
+
+## Saving GIFs
+
+Create a GIF to preview it, then save it when ready. Cancelling Save keeps the preview available. A game with player names might become `2026-12-24_Blitz_Alice-vs-Bob.gif`. Quiet Move uses the PGN date or today's date, and the speed label or an estimate from the time control. Missing names are omitted. An unknown speed appears as Game. Repeat saves suggest the first available suffix such as `-1` or `-2` in the initial save folder.
 
 ## Playback
 

@@ -2,8 +2,11 @@ package main
 
 import (
 	_ "embed"
+	"fmt"
+	"os"
 	"path/filepath"
 	"runtime"
+	"sync"
 	"time"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
@@ -39,9 +42,25 @@ func desktop(w *workspace, data string) error {
 	}
 	h := w.handler()
 	var app *application.App
+	var dialogMu sync.Mutex
+	home, _ := os.UserHomeDir()
+	gifDir := filepath.Join(home, "Downloads")
 	choose := func(name string) (string, error) {
-		return app.Dialog.SaveFile().AttachToWindow(window).SetFilename(name).
-			AddFilter("Quiet Move export", "*"+filepath.Ext(name)).CanCreateDirectories(true).PromptForSingleSelection()
+		dialogMu.Lock()
+		defer dialogMu.Unlock()
+		dialog := app.Dialog.SaveFile().AttachToWindow(window)
+		isGIF := gifName.MatchString(name)
+		if isGIF {
+			if info, err := os.Stat(gifDir); err == nil && info.IsDir() {
+				dialog.SetDirectory(gifDir)
+				name = nextGIFName(gifDir, name)
+			}
+		}
+		dest, err := dialog.SetFilename(name).AddFilter("Quiet Move export", "*"+filepath.Ext(name)).CanCreateDirectories(true).PromptForSingleSelection()
+		if isGIF && err == nil && filepath.IsAbs(dest) {
+			gifDir = filepath.Dir(dest)
+		}
+		return dest, err
 	}
 	done := make(chan struct{})
 	app = application.New(application.Options{
@@ -99,4 +118,15 @@ func desktop(w *workspace, data string) error {
 		}
 	}()
 	return app.Run()
+}
+
+func nextGIFName(dir, name string) string {
+	candidate := name
+	for i := 1; i <= 10000; i++ {
+		if _, err := os.Lstat(filepath.Join(dir, candidate)); err != nil {
+			return candidate
+		}
+		candidate = fmt.Sprintf("%s-%d.gif", name[:len(name)-4], i)
+	}
+	return candidate
 }

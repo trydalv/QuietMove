@@ -16,49 +16,6 @@ func (f mockProvider) RoundTrip(r *http.Request) (*http.Response, error) { retur
 func response(code int, body string) *http.Response {
 	return &http.Response{StatusCode: code, Body: io.NopCloser(strings.NewReader(body))}
 }
-func TestRecordedClocks(t *testing.T) {
-	game, err := liveGame("1. e4 { [%clk 0:02:59] } 1... c5 { [%clk 0:02:56] } 2. Nf3 { [%clk 0:02:51.5] } *")
-	if err != nil || strings.Join(game.Clocks, ",") != "02:59,02:56,02:51" || game.PGN != "" {
-		t.Fatal(game.Clocks, err)
-	}
-	game, err = liveGame("1. e4 (1. d4 { [%clk 0:02:59] }) c5 { [%clk 0:02:50] } *")
-	if err != nil || strings.Join(game.Clocks,",")!=",02:50" {
-		t.Fatal("misaligned clock", game.Clocks, err)
-	}
-}
-
-func TestPublicViewer(t *testing.T) {
-	s := newSource()
-	count := 0
-	s.client.Transport = mockProvider(func(r *http.Request) (*http.Response, error) {
-		switch r.URL.Path {
-		case "/game/export/abcd1234":
-			count++
-			return response(200, []string{"1. e4 *", "1. e4 c5 *", "1. e4 c5 2. Nf3 1-0"}[count-1]), nil
-		}
-		t.Fatalf("Unexpected request %v", r.URL)
-		return nil, nil
-	})
-	run := func(path, body string) *httptest.ResponseRecorder {
-		w := httptest.NewRecorder()
-		s.serve(w, httptest.NewRequest("POST", path, strings.NewReader(body)))
-		return w
-	}
-	if w := run("/live", `{"id":"bad"}`); w.Code != 400 {
-		t.Fatal(w.Code)
-	}
-	for i := 1; i <= 3; i++ {
-		w := run("/live", `{"id":"abcd1234"}`)
-		var game broadcast
-		if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &game) != nil || len(game.Positions) != i+1 || (game.PGN != "") != (i == 3) {
-			t.Fatal(i, w.Body)
-		}
-	}
-	if _, err := liveGame("[Variant \"Atomic\"]\n1. e4 *"); err == nil {
-		t.Fatal("accepted variant")
-	}
-}
-
 func TestImportGames(t *testing.T) {
 	for _, provider := range []string{"chess", "lichess"} {
 		t.Run(provider, func(t *testing.T) {
@@ -174,7 +131,15 @@ func TestCanceledProviderRequestReleasesQueue(t *testing.T) {
 
 func TestPublicRoutes(t *testing.T) {
 	h := handler(nil)
-	for _, path := range []string{"/profile", "/live", "/tournaments", "/round", "/spectate"} {
+	for _, path := range []string{"/live", "/tournaments", "/round", "/spectate", "/broadcast-analysis"} {
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, httptest.NewRequest("POST", path, nil))
+		if w.Code != 404 {
+			t.Fatal(path, w.Code)
+		}
+	}
+	path := "/profile"
+	{
 		for _, tc := range []struct {
 			method, origin string
 			code           int
