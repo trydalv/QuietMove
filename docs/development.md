@@ -9,6 +9,7 @@
 | [cmd/quietmove/book](../cmd/quietmove/book) | Opening book generator and generated indexes |
 | [cmd/chessgif](../cmd/chessgif) | Command-line converter |
 | [cmd/enginebench](../cmd/enginebench) | Offline engine comparison with bundled fixtures. See the [benchmark protocol and results](engine-benchmark.md). |
+| [mobile](../mobile) and [ios](../ios) | iPhone prototype with an embedded engine. See the [install and build guide](../ios/README.md). |
 | [internal/stockfish](../internal/stockfish) and [cmd/setup](../cmd/setup) | Verified Stockfish installation |
 | [examples](../examples) | Opera Game PGN and a configuration template |
 | [scripts](../scripts) | Release packaging, notices and version selection |

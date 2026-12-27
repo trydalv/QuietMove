@@ -22,11 +22,13 @@ Only one agent edits this working tree at a time. Agents working in parallel nee
 ## Checks
 
 ```sh
-gofmt -l analysis cmd internal replay scripts *.go
+gofmt -l analysis cmd internal mobile replay scripts *.go
 go vet -tags purego ./...
 CGO_ENABLED=0 go test -tags purego ./...
-GOOS=ios GOARCH=arm64 CGO_ENABLED=0 go build ./analysis ./replay
+GOOS=ios GOARCH=arm64 CGO_ENABLED=0 go build ./analysis ./replay ./mobile
 ```
+
+For changes to `mobile/` or `ios/`, also run `bash scripts/mobile.sh host` on Linux, WSL or macOS. Pushing `iphone-foundation` runs the [iPhone build](.github/workflows/ios.yml) on GitHub. Its annotations show failures and simulator results without signing in.
 
 Set `STOCKFISH_TEST` and `QUIETMOVE_BROWSER` to absolute executable paths to include the engine and browser tests. Without them those tests are skipped, so do not report them as passing.
 

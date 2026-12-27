@@ -46,7 +46,7 @@ jobs:
         if: matrix.target != 'host'
         run: |
           xcodebuild -version | tee -a build/ci.log
-          xcodebuild -project ios/QuietMove.xcodeproj -target QuietMove -configuration Release \
+          xcodebuild -quiet -project ios/QuietMove.xcodeproj -target QuietMove -configuration Release \
             -sdk ${{ matrix.target }} SYMROOT="$PWD/build/xcode" OBJROOT="$PWD/build/objects" \
             CODE_SIGNING_ALLOWED=NO build 2>&1 | tee -a build/ci.log
       - name: Run the checks in the simulator

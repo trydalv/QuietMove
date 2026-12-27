@@ -22,4 +22,14 @@ The developer-only engine benchmark includes main lines extracted from the
 PGN fixtures in github.com/notnil/chess v1.10.0. See the
 [fixture license](cmd/enginebench/testdata/LICENSE-notnil). The benchmark
 uses a separately obtained local engine. Neither Caissa nor its network is
-distributed in Quiet Move releases.
+distributed in desktop releases.
+
+The iPhone prototype links these at build time and shows their notices in the
+app. The sources and network are pinned in scripts/mobile.sh.
+
+- Caissa 2.0, MIT, https://github.com/Witek902/Caissa/tree/2.0
+- The eval-ml-8-152B-spsa network, MIT, https://github.com/Witek902/Caissa-Nets.
+  Its author states that about 1% of the training data comes from Stockfish
+  games played on Fishtest. Review this before App Store distribution.
+- Syzygy probing code by Ronald de Man, basil00 and Jon Dart, MIT
+- incbin by Dale Weiler, public domain
