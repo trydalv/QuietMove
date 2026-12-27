@@ -44,9 +44,8 @@ func TestCountedTactics(t *testing.T) {
 		if got := tactic(start, line, 1, tt.piece); got.name != tt.name {
 			t.Errorf("%s: %q, want %q", numbered(line), got.name, tt.name)
 		}
-		// Every other piece fell for another reason, or did not fall.
-		if got := tactic(start, line, 1, "pawn"); got.name != "" {
-			t.Errorf("%s: %q for a pawn", numbered(line), got.name)
+		if got := tactic(start, line, 1, "king"); got.name != "" {
+			t.Errorf("%s: %q for the king", numbered(line), got.name)
 		}
 	}
 }

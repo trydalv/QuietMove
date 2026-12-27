@@ -208,6 +208,11 @@ func (n narrator) blame(lost, won tally) *Cause {
 			c.Kind, c.Theme, c.At, c.Square, c.Material = LostToCheck, Fork, c.From, target.String(), ""
 			c.Piece = kindName(played[1].next.Board().Piece(target).Type())
 		}
+		if c.lost() && c.Kind != AllowedPromotion {
+			if at, by := fallen(played[0].next.Board(), played, 1, c.Piece); by != nil {
+				c.Square, c.Slip = at.String(), n.slip(played, lost.net, at, by)
+			}
+		}
 	case won.promotes(0) != "":
 		c = missed(Cause{Kind: MissedPromotion, Piece: "pawn", Square: won.promotes(0)}, best)
 	case lost.net > 0:
@@ -220,6 +225,9 @@ func (n narrator) blame(lost, won tally) *Cause {
 	default:
 		c = missed(Cause{Kind: MissedMaterial, Piece: won.piece, Material: won.what}, best)
 		n.name(c, best, 0)
+		if at, by := fallen(n.pos.Board(), best, 0, c.Piece); by != nil {
+			c.Square = at.String()
+		}
 		// The opponent may lose something else to save the attacked piece.
 		if board := best[0].next.Board(); best[0].direct() && !best[0].capture() && won.net > 1 {
 			if target := threat(board, best[0].move.S2()); target != chess.NoSquare {

@@ -15,7 +15,7 @@ import (
 type example struct {
 	Name, FEN, Move, Before, After, Best, Reply string
 	Earlier, Last                               string // Position and move before FEN.
-	Kind, Theme, Text                           string
+	Kind, Theme, Slip, Text                     string
 	Never                                       []string
 	Unsound                                     bool // The engine rejects the counted move.
 }
@@ -77,6 +77,9 @@ func TestCauses(t *testing.T) {
 			}
 			if e.Theme != "" && cause.Theme != e.Theme {
 				t.Errorf("theme %q, want %q", cause.Theme, e.Theme)
+			}
+			if e.Slip != "" && cause.Slip != e.Slip {
+				t.Errorf("slip %q, want %q", cause.Slip, e.Slip)
 			}
 			if e.Text != "" && review.Reason != e.Text {
 				t.Errorf("text %q, want %q", review.Reason, e.Text)

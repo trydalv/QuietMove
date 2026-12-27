@@ -91,7 +91,7 @@ Puzzles test the counting on its own, since each one starts with a known mistake
 
 Puzzles always have a clear punishment, so ordinary games have a smaller share. Counting takes about 20 ms per costly move, and in the slowest puzzle 0.7 s.
 
-A `Cause` is saved as `cause` in each review. It holds a `kind`, and where known the tactic (`theme`) and the square it was played on (`at`), the decisive move, the piece, its square, the material and the counted `line`. Moves without a proven reason have no `cause`. Reviews saved in the desktop library before this was added lack it until the game is analyzed again.
+A `Cause` is saved as `cause` in each review. It holds a `kind`, and where known the tactic (`theme`) and the square it was played on (`at`), what the played move did wrong (`slip`), the decisive move, the piece, its square, the material and the counted `line`. Moves without a proven reason have no `cause`. Reviews saved in the desktop library before this was added lack it until the game is analyzed again.
 
 | Kind | Meaning |
 | --- | --- |
@@ -101,7 +101,7 @@ A `Cause` is saved as `cause` in each review. It holds a `kind`, and where known
 | `won-less`, `recaptured-less` | The move wins something, but another wins more |
 | `allowed-promotion`, `missed-promotion` | A pawn promotes and the new piece survives, or nobody can catch the pawn. A new piece that is taken at once counts as material instead |
 
-The tactic says how a knight or better was lost or missed. [motif.go](../analysis/motif.go) reads it from the counted line. It is only named when the piece it points at is the one that falls, and when the line shows it.
+The tactic says how something was lost or missed. [motif.go](../analysis/motif.go) reads it from the counted line. It is only named when the piece it points at is the one that falls, and when the line shows it.
 
 | Theme | Meaning | Named | Tag agrees |
 | --- | --- | --- | --- |
@@ -115,14 +115,25 @@ The tactic says how a knight or better was lost or missed. [motif.go](../analysi
 | `Pinned defender` | Its defender was pinned | 10 | 100% |
 | `Trapped piece` | It was attacked and lost wherever it went | 172 | 100% |
 
-The numbers come from 4,098 pieces lost in a third puzzle sample that was not used while writing the rules. 71% got a name. The tags are Lichess’s own and are often missing: of 30 random names without a matching tag, 27 were right, 2 came from lines that end in mate and 1 was a bug, since fixed. Lichess tags a hanging piece only when nothing defends it, which explains most of that row.
+The numbers come from 4,098 knights or better lost in a third puzzle sample that was not used while writing the rules. 71% got a name. The tags are Lichess’s own and are often missing: of 30 random names without a matching tag, 27 were right, 2 came from lines that end in mate and 1 was a bug, since fixed. Lichess tags a hanging piece only when nothing defends it, which explains most of that row.
+
+The slip says what the played move did to let it happen. It is meant for showing habits, since it describes the player rather than the opponent’s reply. [slip.go](../analysis/slip.go) checks it on the board.
+
+| Slip | Meaning | Share of 4,952 losses |
+| --- | --- | --- |
+| `exposed` | The moved piece went where it can be taken | 23% |
+| `overlooked` | The same reply already won it before the move. The solver checks this by letting the opponent move twice | 18% |
+| `abandoned` | The moved piece had guarded it | 6% |
+| `opened` | The moved piece had shielded it | 2% |
+
+The other half has no slip, because the piece moved on before it fell, several could be meant or none of these fit. The shares come from the same third sample. About 55 random examples from the second sample were read on the board and none was wrong. The text only mentions the slip when no tactic explains more. If the tactic was already there, it says “Overlooks a fork” instead of “Allows a fork”.
 
 To add a reason:
 
 1. Find it on the board without an engine line, and let the engine confirm it. When in doubt return nil.
 2. Measure it with Stockfish and Caissa. A reason that only one of them supports is not ready.
 3. Add its wording to `Cause.text`. One point, neutral voice, no scores and nothing that the board or badge already shows.
-4. Add positions to [causes.json](../analysis/testdata/causes.json), with at least one where it applies (`kind`) and one that looks similar but must stay silent (`never`). Set `unsound` when the engine rejects the counted move. List the kind in `TestCauses`, which fails without both. Tactics are tested in `TestCountedTactics`, including lines that look like another tactic.
+4. Add positions to [causes.json](../analysis/testdata/causes.json), with at least one where it applies (`kind`) and one that looks similar but must stay silent (`never`). Set `unsound` when the engine rejects the counted move. List the kind in `TestCauses`, which fails without both. Tactics are tested in `TestCountedTactics`, including lines that look like another tactic, and slips in `TestSlips`.
 
 Never change the meaning of an existing kind, since saved reviews use it. When someone reports a wrong or weak explanation, add that position to the examples before fixing it.
 

@@ -75,7 +75,7 @@ func motifAt(before *chess.Position, line []step, j int, first bool, piece strin
 	is := func(p chess.Piece) bool {
 		for kind, value := range worth {
 			if kindName(kind) == piece {
-				return value >= 3 && worth[p.Type()] == value
+				return worth[p.Type()] == value
 			}
 		}
 		return false
@@ -141,7 +141,7 @@ func motifAt(before *chess.Position, line []step, j int, first bool, piece strin
 		return Pin
 	case !recapture(line[j+2].next, at) && pinnedDefender(line[j+1].next.Board(), at):
 		return Paralysed
-	case trapped(line[j].next, stood):
+	case worth[victim.Type()] >= 3 && trapped(line[j].next, stood):
 		return Trapped
 	}
 	return ""

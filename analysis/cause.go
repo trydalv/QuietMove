@@ -13,6 +13,8 @@ type Cause struct {
 	// Theme names the tactic that decided it, such as Fork (see motif.go).
 	Theme string `json:"theme,omitempty"`
 	At    string `json:"at,omitempty"` // Square where the tactic was played.
+	// Slip tells what the played move did to let it happen (see slip.go).
+	Slip string `json:"slip,omitempty"`
 	// Move is the stronger move for a missed chance, otherwise the reply that
 	// punishes the played one.
 	Move     string `json:"move,omitempty"`
@@ -67,8 +69,12 @@ func missed(c Cause, best []step) *Cause {
 	return &c
 }
 
-// described adds what was wrong with the lost piece to the counted material.
+// described adds which pawn it was, or what was wrong with the lost piece, to
+// the counted material.
 func (c Cause) described() string {
+	if c.Material == "a pawn" && c.Square != "" && c.Square != c.From {
+		return "the pawn on " + c.Square
+	}
 	how := map[string]string{Pin: "a pinned ", Trapped: "a trapped "}[c.Theme]
 	if rest, ok := strings.CutPrefix(c.Material, "a "+c.Piece); ok && how != "" {
 		return how + c.Piece + rest
@@ -102,25 +108,43 @@ func (c Cause) text(side string) (string, bool) {
 		if c.Material == "" {
 			return "Loses a piece.", false
 		}
-		verb := "Drops "
+		verb, allows := "Drops ", "Allows"
+		if c.Slip == Overlooked {
+			allows = "Overlooks"
+		}
 		if strings.Contains(c.Material, " for ") {
 			verb = "Loses "
 		}
 		switch c.Theme {
 		case Fork:
-			return fmt.Sprintf("Allows a fork on %s that wins %s.", c.At, c.Material), false
+			return fmt.Sprintf("%s a fork on %s that wins %s.", allows, c.At, c.described()), false
 		case Skewer, Discovery:
-			return fmt.Sprintf("Allows a %s that wins %s.", strings.ToLower(c.Theme), c.Material), false
+			return fmt.Sprintf("%s a %s that wins %s.", allows, strings.ToLower(c.Theme), c.described()), false
 		case Undermined:
-			return fmt.Sprintf("Lets %s remove a defender and win %s.", opponent(side), c.Material), false
+			return fmt.Sprintf("Lets %s remove a defender and win %s.", opponent(side), c.described()), false
 		}
-		return verb + c.described() + "." + c.defender(), c.defender() != ""
+		if c.defender() != "" {
+			return verb + c.described() + "." + c.defender(), true
+		}
+		if (c.Theme == "" || c.Theme == Hanging) && !strings.Contains(c.Material, " for ") {
+			switch c.Slip {
+			case Exposed:
+				return fmt.Sprintf("Puts a %s where it can be taken.", c.Piece), false
+			case Abandoned:
+				return fmt.Sprintf("Takes a defender away from the %s on %s.", c.Piece, c.Square), false
+			case Opened:
+				return fmt.Sprintf("Opens the line to the %s on %s.", c.Piece, c.Square), false
+			case Overlooked:
+				return fmt.Sprintf("Overlooks the threat to the %s on %s.", c.Piece, c.Square), false
+			}
+		}
+		return verb + c.described() + ".", false
 	case MissedMaterial:
 		switch c.Theme {
 		case Fork, Skewer, Discovery:
-			return fmt.Sprintf("Misses %s, which wins %s with a %s.", c.Move, c.Material, strings.ToLower(c.Theme)), true
+			return fmt.Sprintf("Misses %s, which wins %s with a %s.", c.Move, c.described(), strings.ToLower(c.Theme)), true
 		case Undermined:
-			return fmt.Sprintf("Misses %s, which wins %s by removing a defender.", c.Move, c.Material), true
+			return fmt.Sprintf("Misses %s, which wins %s by removing a defender.", c.Move, c.described()), true
 		}
 		return fmt.Sprintf("Misses %s, which wins %s.%s", c.Move, c.described(), c.defender()), true
 	case WonLess:
