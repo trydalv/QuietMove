@@ -25,7 +25,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        target: [host, iphonesimulator, iphoneos]
+        # One job builds both app variants, so the phone package never waits
+        # for a third macOS runner.
+        target: [host, app]
     name: ${{ matrix.target }}
     runs-on: macos-26
     timeout-minutes: 30
@@ -41,16 +43,22 @@ jobs:
           path: build/mobile/deps
           key: mobile-deps-${{ hashFiles('scripts/mobile.sh') }}
       - name: Build the engine and Go core
-        run: mkdir -p build && bash scripts/mobile.sh ${{ matrix.target }} 2>&1 | tee -a build/ci.log
+        run: |
+          mkdir -p build
+          for target in ${{ matrix.target == 'host' && 'host' || 'iphonesimulator iphoneos' }}; do
+            bash scripts/mobile.sh "$target" 2>&1 | tee -a build/ci.log
+          done
       - name: Build the app
-        if: matrix.target != 'host'
+        if: matrix.target == 'app'
         run: |
           xcodebuild -version | tee -a build/ci.log
-          xcodebuild -quiet -project ios/QuietMove.xcodeproj -target QuietMove -configuration Release \
-            -sdk ${{ matrix.target }} SYMROOT="$PWD/build/xcode" OBJROOT="$PWD/build/objects" \
-            CODE_SIGNING_ALLOWED=NO build 2>&1 | tee -a build/ci.log
+          for sdk in iphonesimulator iphoneos; do
+            xcodebuild -quiet -project ios/QuietMove.xcodeproj -target QuietMove -configuration Release \
+              -sdk "$sdk" SYMROOT="$PWD/build/xcode" OBJROOT="$PWD/build/objects" \
+              CODE_SIGNING_ALLOWED=NO build 2>&1 | tee -a build/ci.log
+          done
       - name: Run the checks in the simulator
-        if: matrix.target == 'iphonesimulator'
+        if: matrix.target == 'app'
         timeout-minutes: 12
         run: |
           device=$(xcrun simctl list devices available | grep -m1 -E 'iPhone' | grep -oE '[0-9A-F-]{36}')
@@ -59,7 +67,7 @@ jobs:
           xcrun simctl launch --console "$device" com.trydalv.quietmove.prototype -selftest 2>&1 | tee -a build/ci.log
           grep -q 'SELFTEST PASSED' build/ci.log
       - name: Package for sideloading
-        if: matrix.target == 'iphoneos'
+        if: matrix.target == 'app'
         run: |
           mkdir -p build/package/Payload
           cp -R build/xcode/Release-iphoneos/QuietMove.app build/package/Payload/
@@ -67,7 +75,7 @@ jobs:
           du -h build/QuietMove-unsigned.ipa | sed 's/^/SIZE /' | tee -a build/ci.log
           shasum -a 256 build/QuietMove-unsigned.ipa | sed 's/^/SHA256 /' | tee -a build/ci.log
       - uses: actions/upload-artifact@v4
-        if: matrix.target == 'iphoneos'
+        if: matrix.target == 'app'
         with:
           name: QuietMove-unsigned-ipa
           path: build/QuietMove-unsigned.ipa
