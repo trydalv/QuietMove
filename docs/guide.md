@@ -47,9 +47,17 @@ Use **Library** to search by player, PGN date, event or opening tag. Star games 
 
 Under **Library → Player stats**, select a player and color to see results, average game accuracy and positions worth revisiting. Names are matched without case differences. The latest review of each identical PGN counts once. Accuracy averages exclude games with no graded decisions. Games with unknown results still contribute to accuracy. The chart follows review save time. The six largest objective losses among mistakes, blunders and missed wins link directly to their positions.
 
+### Habits
+
+**Player stats** also shows which mistakes a player repeats, such as leaving pieces where they can be taken or overlooking threats. Select a habit to see its moves with their explanations, open one in its game, or choose **Practice** to retry them one after another. The most expensive habit comes first.
+
+**Opponents** is how often the other players made the same mistake in these games. A mistake you make far more often than they do is your own. One that everybody makes says less about you.
+
+Only moves with a proven reason count, about a third of the costly ones. Ten games or more give a clearer picture. Games reviewed with an older version are left out until you choose **Update older reviews**, which analyzes them again. You can stop at any time, and closing the library stops it too. Grades can change slightly.
+
 ## Retry mistakes
 
-After solving or revealing a position, click **Played** or **Engine pick** to replay either move from its starting position. An accepted alternative appears as **Your move**. Comparing moves leaves the practice score unchanged.
+After solving or revealing a position, click **Played** or **Engine pick** to replay either move from its starting position. An accepted alternative appears as **Your move**. Comparing moves leaves the practice score unchanged. When the explanation of a missed chance names another good move than the engine’s favorite, both solve the position.
 
 Choose **Retry mistakes** and a side to practice mistakes, blunders and missed wins. Play a move before revealing the answer. A hint identifies the starting square. Solving with hints counts, while skipping or revealing the answer does not. The session score resets when you leave practice.
 

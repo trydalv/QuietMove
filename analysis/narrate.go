@@ -72,8 +72,11 @@ type narrator struct {
 	game          string // The played move and the four after it.
 }
 
+// costly is the expected-point loss from which a move gets a reason.
+const costly = .05
+
 func (n narrator) costly() bool {
-	return n.after.Move != n.before.Best && n.review.Loss >= .05 && n.review.Label != "Forced"
+	return n.after.Move != n.before.Best && n.review.Loss >= costly && n.review.Label != "Forced"
 }
 
 func (n narrator) text(played, best []step) string {

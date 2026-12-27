@@ -70,7 +70,7 @@ Other costly moves get a plain description of how the position changed. In a sam
 
 A review now does a fixed amount of work instead of running against the clock. The same game gets the same review every time, on any computer with the same engine. In three test games it took less than half the time and about a fifth of the processor work.
 
-Each reason is stored with the move and not only as text. The next goal is to show which mistakes you repeat across your games. See [how reasons work and how to add one](docs/development.md#reasons-for-costly-moves).
+Each reason is stored with the move, so mistakes can be compared across games. **Library → Player stats** shows your [habits](docs/guide.md#habits): the mistakes you repeat, how often your opponents make the same ones, and a button to practice them. See [how reasons work and how to add one](docs/development.md#reasons-for-costly-moves).
 
 ## Run from source
 

@@ -211,6 +211,39 @@ const library=(()=>{
   save.disabled=value
   save.textContent=value?'✓ Saved':'Save game'
  }
+ // The searchable summary of a review.
+ function describe(pgn,data){
+  const tag=key=>pgn.match(new RegExp('^\\s*\\['+key+'\\s+"([^"]*)"','m'))?.[1]||''
+  const accuracy=side=>data.summary[side].accuracy==null?'—':data.summary[side].accuracy.toFixed(1)+'%'
+  return {indexedOpening:true,white:data.game.white||'White',black:data.game.black||'Black',
+   result:data.game.result,mode:data.grading.mode,date:tag('Date'),event:tag('Event'),opening:identifyOpening(data)?.title||tag('Opening'),
+   accuracy:accuracy('white')+' / '+accuracy('black'),moves:data.positions.length-1}
+ }
+ // Reviews saved games again with the current rules. Each one keeps its place
+ // and is replaced only once its new review is complete.
+ async function renew(list,notify,signal){
+  for(const [i,item] of list.entries()){
+   const record=await transaction('readonly',(_,reviews)=>reviews.get(item.id))
+   if(!record)continue
+   let data
+   notify(i+1)
+   for await(const update of updates('/analyze',{pgn:record.pgn,grading:record.data.grading},signal)){
+    if(update.report)data=update.report
+    else notify(i+1,Math.round(100*update.done/update.total)+'%')
+   }
+   signal.throwIfAborted()
+   if(!data)throw Error('The analysis ended before a report arrived.')
+   await transaction('readwrite',(games,reviews)=>{
+    const meta=games.get(item.id)
+    meta.onsuccess=()=>{
+     if(!meta.result)return
+     games.put({...meta.result,...describe(record.pgn,data)})
+     reviews.put({...record,data},item.id)
+    }
+   })
+   historyPromise=null
+  }
+ }
  async function review(data,sample,stored,storedID){
   const pgn=normalize(el('pgn').value)
   const id=storedID||JSON.stringify([pgn,data.grading])
@@ -218,11 +251,7 @@ const library=(()=>{
   notice.hidden=true
   saved(stored)
   const record={pgn,data,white:el('whiteElo').value,black:el('blackElo').value}
-  const tag=key=>pgn.match(new RegExp('^\\s*\\['+key+'\\s+"([^"]*)"','m'))?.[1]||''
-  const accuracy=side=>data.summary[side].accuracy==null?'—':data.summary[side].accuracy.toFixed(1)+'%'
-  const meta={id,indexedOpening:true,white:data.game.white||'White',black:data.game.black||'Black',
-   result:data.game.result,mode:data.grading.mode,date:tag('Date'),event:tag('Event'),opening:identifyOpening(data)?.title||tag('Opening'),
-   accuracy:accuracy('white')+' / '+accuracy('black'),moves:data.positions.length-1}
+  const meta={id,...describe(pgn,data)}
   save.onclick=async()=>{
    save.disabled=true
    save.textContent='Saving…'
@@ -312,21 +341,20 @@ const library=(()=>{
   })
   return [...due.values()].sort((a,b)=>a.when-b.when||b.item.time-a.item.time)
  }
+ // Goes through positions of different games one by one.
+ async function practice(list){
+  const target=list[0],left=list.slice(1)
+  if(!await restore(target.item))return
+  el('train').startDue(target.ply,left.length?()=>practice(left):null,left.length)
+  el('study').scrollIntoView({block:'start'})
+ }
  el('duePractice').onclick=async()=>{
   const status=el('dueStatus')
   el('duePractice').disabled=true
   try{
    const list=await duePositions()
    if(!list.length){status.textContent='No positions due right now.';return}
-   async function next(){
-    const target=list[0]
-    if(!target)return
-    if(!await restore(target.item))return
-    list.shift()
-    el('train').startDue(target.ply,list.length?next:null,list.length)
-    el('study').scrollIntoView({block:'start'})
-   }
-   await next()
+   await practice(list)
   }catch{status.textContent='Could not load training positions.'}
   finally{el('duePractice').disabled=false}
  }
@@ -396,6 +424,9 @@ const library=(()=>{
  el('gamesTab').onclick=()=>tab(false)
  el('statsTab').onclick=async()=>{
   tab(true)
+  await readStats()
+ }
+ async function readStats(){
   el('statsBody').hidden=true
   el('statsInfo').textContent='Reading saved reviews…'
   try{
@@ -417,7 +448,7 @@ const library=(()=>{
      cursor.continue()
     }
    })
-   showStats([...latest.values()].sort((a,b)=>b.time-a.time).flatMap(g=>g.rows),restore)
+   showStats([...latest.values()].sort((a,b)=>b.time-a.time).flatMap(g=>g.rows),{restore,practice,renew,refresh:async()=>{items=await metadata();await readStats()}})
   }catch{el('statsInfo').textContent='Could not read saved reviews.'}
  }
  return {review,history,reviewed,restore,backup,merge,schedule,duePositions}
@@ -442,20 +473,28 @@ function playerRows(item,data){
    if(['Mistake','Blunder','Missed Win'].includes(grade))
     errors.push({grade,ply,move:p.after,loss:r.expectedPointsLost,theme:r.cause?r.cause.theme:r.tactic?.name})
   })
-  rows.push({item,name,side,opponent,outcome,errors,opening,accuracy:data.summary[key].accuracy})
+  rows.push({item,name,side,opponent,outcome,errors,opening,accuracy:data.summary[key].accuracy,habits:habits.collect(data,side)})
  }
  return rows
 }
 
-function showStats(rows,restore){
+function showStats(rows,actions){
+ const {restore}=actions
  const player=el('statsPlayer'),color=el('statsColor'),info=el('statsInfo')
- const names=new Map()
- for(const row of rows)names.set(row.name.toLowerCase(),row.name)
- const previous=player.value
+ const names=new Map(),played=new Map()
+ for(const row of rows){
+  const key=row.name.toLowerCase()
+  names.set(key,row.name)
+  played.set(key,(played.get(key)||0)+1)
+ }
+ // Start with whoever was selected last, or else the most frequent player.
+ let previous=player.value
+ try{previous=previous||localStorage.getItem('quiet.player')}catch{}
+ if(!names.has(previous))previous=[...played].sort((a,b)=>b[1]-a[1])[0]?.[0]
  player.replaceChildren()
  for(const [key,name] of [...names].sort((a,b)=>a[0].localeCompare(b[0])))
   player.add(new Option(name,key))
- if(names.has(previous))player.value=previous
+ if(previous)player.value=previous
  player.disabled=color.disabled=!names.size
  function draw(){
   const seen=new Set()
@@ -482,6 +521,7 @@ function showStats(rows,restore){
    cell.append(number,label)
    metrics.append(cell)
   }
+  habits.draw(games,actions)
   const trend=el('trend'),moments=el('moments')
   trend.replaceChildren()
   moments.replaceChildren()
@@ -527,6 +567,10 @@ function showStats(rows,restore){
   }
   if(!errors.length)moments.textContent='No mistakes, blunders or missed wins in these games.'
  }
- player.onchange=color.onchange=draw
+ player.onchange=()=>{
+  try{localStorage.setItem('quiet.player',player.value)}catch{}
+  draw()
+ }
+ color.onchange=draw
  draw()
 }

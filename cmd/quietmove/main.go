@@ -45,6 +45,9 @@ var notesJS []byte
 //go:embed ui/library.js
 var libraryJS []byte
 
+//go:embed ui/habits.js
+var habitsJS []byte
+
 //go:embed ui/public.js
 var publicJS []byte
 
@@ -90,6 +93,7 @@ func studioPage() ([]byte, error) {
 	js = bytes.Replace(js, []byte("/* variation code */"), variationJS, 1)
 	js = bytes.Replace(js, []byte("/* practice code */"), practiceJS, 1)
 	js = bytes.Replace(js, []byte("/* library code */"), libraryJS, 1)
+	js = bytes.Replace(js, []byte("/* habits code */"), habitsJS, 1)
 	js = bytes.Replace(js, []byte("/* public games */"), publicJS, 1)
 
 	js = bytes.Replace(js, []byte("[/* opening positions */]"), openings, 1)
@@ -156,7 +160,7 @@ func (s *workspace) handler() http.Handler {
 			w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 			io.WriteString(w, chessgif.SamplePGN)
 			return
-		case "/validate", "/gif", "/analyze", "/recap", "/variation", "/profile":
+		case "/validate", "/gif", "/analyze", "/recap", "/variation", "/profile", "/habits":
 		default:
 			http.NotFound(w, r)
 			return
@@ -168,6 +172,15 @@ func (s *workspace) handler() http.Handler {
 		switch r.URL.Path {
 		case "/profile":
 			source.serve(w, r)
+			return
+		case "/habits":
+			var req struct{ Games []analysis.PlayedGame }
+			if json.NewDecoder(http.MaxBytesReader(w, r.Body, 16<<20)).Decode(&req) != nil {
+				http.Error(w, "Invalid or too many reviews", 400)
+				return
+			}
+			w.Header().Set("Content-Type", "application/json")
+			json.NewEncoder(w).Encode(analysis.HabitsOf(req.Games))
 			return
 		}
 		var req struct {

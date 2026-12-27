@@ -42,6 +42,13 @@ try{if(localStorage.getItem('studioDark')==='false')document.documentElement.cla
 <p id="statsInfo" role="status"></p>
 <div id="statsBody" hidden>
 <div id="metrics"></div>
+<h3>Habits</h3>
+<div id="habits">
+<p id="habitsInfo" role="status"></p>
+<div id="habitList"></div>
+<p id="habitsRest"></p>
+<button id="updateReviews" hidden></button>
+</div>
 <h3>Recent accuracy</h3>
 <div id="trend"></div>
 <p>Last 12 reviews, oldest first. Select a bar to open the game.</p>
@@ -132,7 +139,7 @@ try{if(localStorage.getItem('studioDark')==='false')document.documentElement.cla
 <div id="trainingActions">
 <button id="hintMove">Hint</button><button id="answer">Show solution</button>
 <button id="again">Try again</button><button id="advance">Next</button>
-<button id="nextDue" hidden>Next due position</button>
+<button id="nextDue" hidden>Next position</button>
 </div></div></section>
 <section id="variation" hidden>
 <div class="row"><h2>Variation</h2><button id="returnGame">Back to game</button></div>

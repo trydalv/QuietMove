@@ -42,6 +42,22 @@ async function reviewChecks(){
   check(el('prompt').textContent===(reveal?'0':'1')+' of 1 solved','incorrect practice credit')
   el('advance').click()
  }
+ // The move that the explanation names is a solution as well.
+ positions[1].review.cause={kind:'missed-material',move:'Nf3'}
+ el('train').click()
+ el('choices').querySelector('button').click()
+ practice.render({p:{played:'g1f3',after:'1. Nf3'}},1)
+ check(el('prompt').textContent==='Solved'&&el('feedback').textContent.includes('prefers e4'),'explained move rejected')
+ el('train').click()
+ el('choices').querySelector('button').click()
+ el('answer').click()
+ check(el('feedback').textContent==='Solution · e4 or Nf3','explained move missing from the solution')
+ // A reply that punished the move is no solution.
+ positions[1].review.cause.kind='lost-material'
+ el('train').click()
+ el('choices').querySelector('button').click()
+ practice.render({p:{played:'g1f3',after:'1. Nf3'}},1)
+ check(el('prompt').textContent!=='Solved','the reply solved the position')
  window.fetch=realFetch
  const pgn='1. e4 e5 *',grading={mode:'objective'}
  const ps=await publicGame('/validate',{pgn})
@@ -70,6 +86,64 @@ async function reviewChecks(){
  check((await library.duePositions()).length===1,'missing practice position')
  library.schedule(ps[0],true,false)
  check((await library.duePositions()).length===0,'solved position due immediately')
+ // The same mistake in several games is a habit. Reviews from before mistakes
+ // were explained have to be updated first.
+ const cause={kind:'lost-material',slip:'exposed',piece:'pawn'}
+ const played=(n,version)=>({grading:{mode:'objective'},game:{white:'Anna',black:'Guest '+n,result:'*'},reasonVersion:version,
+  summary:{white:{accuracy:80},black:{accuracy:90},advantage:[0,0,0]},
+  positions:ps.map((p,i)=>({...p,unit:'cp',value:0,wdl:[0,1000,0],bestMove:'d2d4',review:!i?null:
+   {side:i===1?'White':'Black',label:i===1?'Mistake':'Good',expectedPointsLost:i===1?.1+n/100:0,reason:i===1?'Puts a pawn where it can be taken.':'',cause:i===1&&version?cause:undefined}}))})
+ const names=n=>'[White "Anna"]\n[Black "Guest '+n+'"]\n\n1. e4 e5 *'
+ for(const n of [1,2,3]){
+  const data=played(n,n<3?1:undefined)
+  await library.merge({format:'quiet-move-library',version:1,records:[{meta:{id:JSON.stringify([names(n),data.grading]),mode:'objective',time:n,white:'Anna',black:'Guest '+n,result:'*'},record:{pgn:names(n),data}}]})
+ }
+ const until=async(ready,reason)=>{
+  for(let i=0;i<200;i++){if(ready())return;await new Promise(resolve=>setTimeout(resolve,10))}
+  throw Error(reason+': '+el('habits').textContent)
+ }
+ await el('openLibrary').onclick()
+ await el('statsTab').onclick()
+ await until(()=>el('habitList').children.length,'no habits')
+ check(el('statsPlayer').value==='anna','most frequent player not selected')
+ check(el('habitList').textContent.includes('2 times in 2 of 2 games · Opponents 0'),'wrong count: '+el('habitList').textContent)
+ check(el('habitList').querySelector('details>button').textContent.includes('Guest 2'),'not the most expensive move first')
+ check(el('updateReviews').textContent==='Update 1 older review','old review not offered')
+ const engineUpdates=updates
+ updates=async function*(){throw Error('Engine unavailable.')}
+ el('updateReviews').click()
+ await until(()=>el('habitsInfo').textContent==='Engine unavailable.','failed update went unnoticed')
+ check(el('updateReviews').textContent==='Update 1 older review','failed update cannot be repeated')
+ updates=async function*(path,data,signal){
+  yield {phase:'positions',done:1,total:2}
+  await new Promise((_,stop)=>signal.addEventListener('abort',()=>stop(signal.reason)))
+ }
+ el('updateReviews').click()
+ await until(()=>el('updateReviews').textContent==='Updating 1 of 1 · 50% · Stop','no progress shown')
+ el('updateReviews').click()
+ await until(()=>el('updateReviews').textContent==='Update 1 older review','update did not stop')
+ check(el('habitsInfo').textContent.startsWith('Mistakes that return'),'stopping looks like an error')
+ updates=async function*(path,{pgn}){
+  check(path==='/analyze'&&pgn===names(3),'updated the wrong game')
+  yield {phase:'positions',done:1,total:2}
+  yield {report:played(3,1)}
+ }
+ el('updateReviews').click()
+ await until(()=>el('habitList').textContent.includes('3 times in 3 of 3 games'),'review not updated')
+ check(el('updateReviews').hidden&&(await library.backup()).records.filter(r=>r.record.data.game.white==='Anna').length===3,'update changed the library')
+ markSaved(el('pgn').value)
+ updates=async function*(){}
+ boardMode.set('review')
+ el('habitList').querySelector('.row button').click()
+ await until(()=>boardMode.training,'practice did not start')
+ check(!el('library').open&&el('count').textContent.startsWith('Position 1 of 1')&&el('pgn').value===names(3),'wrong practice position')
+ el('answer').click()
+ check(el('nextDue').textContent==='Next position · 2 left','practice list lost')
+ el('nextDue').click()
+ await until(()=>el('pgn').value===names(2),'practice did not continue')
+ updates=engineUpdates
+ el('endTraining').click()
+ localStorage.clear()
  const show=studyNotes(data,pgn)
  show(0)
  el('note').value='Try {this} ♟'
@@ -118,6 +192,8 @@ async function reviewChecks(){
  check(exercise.aborted&&!boardMode.training&&document.activeElement===el('train'),'practice exit leaked search or focus')
 }
 function finishChecks(result){
+ // The chart must not redraw into the page that is removed here.
+ chartResize?.disconnect()
  document.body=document.createElement('body')
  document.body.textContent=result
  realFetch('/done',{method:'POST',body:result})

@@ -40,6 +40,7 @@ type Report struct {
 	Engine            string       `json:"engine"`
 	EngineFingerprint string       `json:"engineFingerprint,omitempty"`
 	GradingVersion    int          `json:"gradingVersion,omitempty"`
+	ReasonVersion     int          `json:"reasonVersion,omitempty"`
 	Settings          Settings     `json:"settings"`
 	Perspective       string       `json:"perspective"`
 	Positions         []Evaluation `json:"positions"`

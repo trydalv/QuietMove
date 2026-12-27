@@ -29,6 +29,7 @@ const boardMode=(()=>{
 /* variation code */
 /* practice code */
 /* library code */
+/* habits code */
 let leaveVariation=()=>{}
 function setTheme(dark){
  document.documentElement.classList.toggle('dark',dark)

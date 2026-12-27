@@ -7,6 +7,12 @@ function setupPractice(positions,button,enter,exit,clear,replayChoice,resetChoic
  const solved=()=>outcomes.filter(result=>result==='solved').length
  const original=()=>positions[queue[step]]
  const before=()=>positions[queue[step]-1]
+ // The explanation may name another good move than the engine's favorite. The
+ // review has already confirmed it, so it solves the position too.
+ const explained=()=>{
+  const {kind,move}=original().review.cause||{}
+  return /^(missed-|won-less|recaptured-less)/.test(kind)&&move!==original().review.recommendedSAN?move:''
+ }
  const comparison=el('comparison')
  let showingPlayed=false,lastComparison,verdict
  el('train').textContent='Retry mistakes · '+errors.length
@@ -17,7 +23,7 @@ function setupPractice(positions,button,enter,exit,clear,replayChoice,resetChoic
  el('train').startDue=(ply,next,remaining)=>{
   el('train').onclick()
   nextDue=next
-  el('nextDue').textContent='Next due position · '+remaining+' left'
+  el('nextDue').textContent='Next position · '+remaining+' left'
   queue=[ply]
   outcomes=[]
   step=0
@@ -160,7 +166,7 @@ function setupPractice(positions,button,enter,exit,clear,replayChoice,resetChoic
   el('hintMove').hidden=true
  }
  el('answer').onclick=()=>{
-  reveal(false,'Solution · '+original().review.recommendedSAN)
+  reveal(false,'Solution · '+[original().review.recommendedSAN,explained()].filter(Boolean).join(' or '))
   el('prompt').textContent='Engine solution'
   enter(queue[step]-1,before().bestMove)
  }
@@ -203,6 +209,11 @@ function setupPractice(positions,button,enter,exit,clear,replayChoice,resetChoic
   }
   if(p.played===best||p.terminal==='checkmate'){
    reveal(true,p.after+(p.terminal==='checkmate'?' is checkmate!':' matches the engine’s choice.'))
+   compare(entry)
+   return
+  }
+  if(explained()&&p.after.replace(/^\d+\.+\s*/,'')===explained()){
+   reveal(true,p.after+' is the move from the explanation. The engine slightly prefers '+original().review.recommendedSAN+'.')
    compare(entry)
    return
   }

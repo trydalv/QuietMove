@@ -274,6 +274,15 @@ input[type=number]{border:1px solid var(--border);border-radius:7px;background:v
 #metrics div{background:var(--panel);padding:10px 4px;border-radius:8px;text-align:center;font-size:12px;color:var(--muted)}
 #metrics strong{display:block;color:var(--ink);font:26px Georgia}
 #statistics h3{margin:18px 0 8px;font-size:15px}
+#habitList details{border-bottom:1px solid var(--border)}
+#habitList summary{cursor:pointer;padding:10px 0}
+#habitList summary::marker{color:var(--muted)}
+#habitList :is(summary,details>button) span{display:block;color:var(--muted);font-size:13px;font-weight:400;margin-top:3px}
+#habitList i{display:block;height:4px;border-radius:2px;background:#508c72;margin-top:7px}
+#habitList .row{margin:0 0 6px;font-size:13px;color:var(--muted)}
+#habitList .row button,#updateReviews{padding:8px 12px;border-radius:8px;background:var(--soft)}
+#habitList details>button{display:block;width:100%;text-align:left;padding:8px 0;border-top:1px solid var(--border)}
+#habitList .rare>summary{color:var(--muted);font-size:14px}
 #trend{display:flex;align-items:end;gap:8px;overflow-x:auto;min-height:126px;border-bottom:1px solid var(--border)}
 #trend button{font-size:12px;min-width:40px}
 #trend i{display:block;background:#508c72;min-height:2px;margin:5px auto 0;border-radius:4px 4px 0 0;width:30px}

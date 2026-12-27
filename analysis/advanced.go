@@ -71,7 +71,7 @@ func (a *Analyzer) Analyze(ctx context.Context, positions []Position) (Report, b
 		}
 		hit = hit && cached
 	}
-	r.GradingVersion = gradingVersion
+	r.GradingVersion, r.ReasonVersion = gradingVersion, reasonVersion
 	narrate(&r)
 	return r, hit, nil
 }

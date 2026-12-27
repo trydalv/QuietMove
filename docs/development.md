@@ -152,6 +152,18 @@ The engines never gave different reasons here. In the 37 cases where only one ga
 
 Losing the right to castle is not a reason yet, because the board cannot show what that right was worth.
 
+### Habits
+
+[habits.go](../analysis/habits.go) counts which mistakes a player repeats. It needs only the saved reviews, no engine, so desktop and iPhone can share it. The desktop page sends the loss and cause of each move to `/habits` and shows the answer under **Library → Player stats**.
+
+- A costly move counts once, under what the player did. The groups follow the wording of `Cause.text`, so a move and its habit agree.
+- A habit has to appear in at least two games and in a tenth of them. Anything rarer is shown separately.
+- Habits are ordered by the expected points they cost together.
+- The opponents of the same games are the comparison. They are usually about as strong, so a mistake that they make less often says something about the player.
+- Moves without a proven reason never count, and the page says how many there are. Losses that show no pattern are counted but not listed as a habit.
+
+`reasonVersion` is saved with each review. Raise it when a kind of reason is added or found differently. Reviews with an older version are left out, because their mistakes would look rarer than they were, and the page offers to update them. An update analyzes the game again with the current engine and settings, so its grades can change.
+
 ### Adding a reason
 
 To add a reason:
@@ -161,7 +173,7 @@ To add a reason:
 3. Add its wording to `Cause.text`. One point, neutral voice, no scores and nothing that the board or badge already shows.
 4. Add positions to [causes.json](../analysis/testdata/causes.json), with at least one where it applies (`kind`) and one that looks similar but must stay silent (`never`). Set `unsound` when the engine rejects the counted move. List the kind in `TestCauses`, which fails without both. Tactics are tested in `TestCountedTactics`, including lines that look like another tactic, slips in `TestSlips` and moves that come too early in `TestTiming`.
 
-Never change the meaning of an existing kind, since saved reviews use it. When someone reports a wrong or weak explanation, add that position to the examples before fixing it.
+Give a new kind a place in `Cause.habit` and raise `reasonVersion`. Never change the meaning of an existing kind, since saved reviews use it. When someone reports a wrong or weak explanation, add that position to the examples before fixing it.
 
 `Review.Reason` is the short text. `Review.Detail` holds scores and lines for the phone’s detail panel. Neither affects grades, so wording changes do not need a new `gradingVersion`.
 
