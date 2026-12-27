@@ -4,10 +4,24 @@ Start with iPhone in portrait, provisionally targeting iOS 18. Keep SwiftUI resp
 
 ## Product constraints
 
-- The first launch after installation and every core workflow must work in airplane mode. Bundle the engine, model, book, art and fonts. No login, service backend, embedded browser, listening socket, profile lookup, broadcast, runtime download, tracking or advertising.
-- Restrict imports to explicit paste and user-selected files. Treat PGN, FEN, comments, filenames and backups as untrusted. Bound input, nesting, moves, decompression, work and memory. Fail without replacing the open game.
+- The first launch after installation and every core workflow must work in airplane mode. Bundle the engine, model, book, art and fonts. No login, service backend, embedded browser, listening socket, broadcast, tracking or advertising. The only network use is an [import that the user starts](#importing-games-from-an-account).
+- Restrict imports to explicit paste, user-selected files and the user’s own request for public games. Treat downloads, PGN, FEN, comments, filenames and backups as untrusted. Bound input, nesting, moves, decompression, work and memory. Fail without replacing the open game.
 - Keep games and study data in protected local storage. Separate saved work from disposable caches. Explain device backups, deliberate exports and deletion. Never promise absolute security or that OS services cannot transfer data.
 - Measure the smallest supported device and a recent device. Starting targets are a cold launch under 2 s, cached review under 300 ms, cancellation under 500 ms, smooth 60 fps navigation, under 250 MiB peak memory during analysis or export and an App Store download under 120 MB. Record measurements and revisit limits before committing to a support floor.
+
+## Importing games from an account
+
+Decided by the user on 2026-12-27. Many games are needed to show which mistakes someone repeats, so the app may fetch public games from Chess.com or Lichess. Not built yet. The desktop already does this in [profile.go](../cmd/quietmove/profile.go), one month or 20 games at a time.
+
+- Start only when the user asks. Never in the background, on launch or on a schedule.
+- Before the first request, say which site is contacted, that the username is sent, that the site sees the phone’s internet address, what is stored on the phone and the estimated size. Ask for no password.
+- Let the user choose how many games. Use Wi-Fi only unless they allow mobile data for that import.
+- Without a connection say so and keep everything else working. An interrupted import keeps the finished games and continues later without fetching them again.
+- Show how much was downloaded. Offer to delete imported games and their reviews.
+- Respect rate limits, contact only the chosen site over HTTPS and apply the same limits to downloads as to pasted games.
+- Importing does not start a review. Reviewing many games costs far more battery than fetching them, so ask separately and show the expected time.
+
+The size of a typical import has not been measured. Measure it before writing the notice.
 
 ## Work in order
 
@@ -121,7 +135,7 @@ The review screen follows a layout the user chose on 2026-12-27: a recap with ac
 
 ### IP-09 · Privacy and release verification
 
-- [ ] Fuzz parsers, test corrupted backups, audit dependency licenses, permissions, lock-screen snapshots, log redaction and temporary data. Verify zero app-initiated connections and listeners while online, plus full operation offline.
+- [ ] Fuzz parsers, test corrupted backups, audit dependency licenses, permissions, lock-screen snapshots, log redaction and temporary data. Verify no listeners, no connections except to the chosen site during an import, and full operation offline.
 - [ ] Record device/OS matrix, startup, frame rate, cache, memory, low power and repeated-game energy results. Confirm desktop regression suite and library compatibility.
 - [ ] Prepare privacy policy, manifest, App Store disclosures, accessibility review, screenshots and support information. Distinguish Apple diagnostics and user-directed exports from app data collection.
 
@@ -135,4 +149,4 @@ The review screen follows a layout the user chose on 2026-12-27: a recap with ac
 
 ## Later improvements
 
-Consider position editing, game-phase accuracy, personal weaknesses, collections, multi-game imports and MP4 after the core workflow is stable. iPad, Android and online services are outside this plan.
+Consider position editing, game-phase accuracy, collections and MP4 after the core workflow is stable. iPad, Android and online services are outside this plan.

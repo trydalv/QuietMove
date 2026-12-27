@@ -38,7 +38,7 @@ Set `STOCKFISH_TEST` and `QUIETMOVE_BROWSER` to absolute executable paths to inc
 - `analysis`, `solver` and `replay` must keep compiling for iOS. Grading code must not assume a subprocess or a filesystem.
 - Reviews use fixed node budgets and one thread, so that they repeat exactly. Do not go back to timed searches for grades or reasons.
 - Bump `gradingVersion` in `analysis/advanced.go` when grading rules change. Never reuse cached searches across engines, models or settings.
-- The iPhone app has no server, account, tracking, runtime download or listening socket.
+- The iPhone app has no server, account, tracking or listening socket. It goes online only for a game import that the user starts, as described in [docs/iphone.md](docs/iphone.md#importing-games-from-an-account). Everything else works offline.
 - Do not link Stockfish (GPLv3) into the iPhone app. Record licenses in `THIRD_PARTY.md`.
 - A Windows result never proves iPhone behavior. State what was measured and where.
 - Pushing a change to `scripts/version.txt` on main publishes a release. Do that only on explicit request.
