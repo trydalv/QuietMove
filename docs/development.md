@@ -46,7 +46,7 @@ For the optional Stockfish integration test on Windows, set `$env:STOCKFISH_TEST
 
 ## Search rounds
 
-`Analyze` in [advanced.go](../analysis/advanced.go) grades a game in four rounds. Balanced analysis uses one thread, 16 MiB hash and 25,000 nodes.
+`Analyze` in [advanced.go](../analysis/advanced.go) grades a game in five rounds. Balanced analysis uses one thread, 16 MiB hash and 25,000 nodes.
 
 | Round | Positions | Budget |
 | --- | --- | --- |
@@ -54,6 +54,7 @@ For the optional Stockfish integration test on Windows, set `$env:STOCKFISH_TEST
 | `closer` | Around moves that seem to cost 3% or more, about a quarter | 100,000 nodes |
 | `comparisons` | Where the second-best move could change the grade | 75,000 nodes, two candidate moves |
 | `claims` | Counted reasons that name another move than the engine, about one a game | 25,000 nodes |
+| `timing` | Costly opening moves that may only have come too early, about one a game | 100,000 nodes |
 
 Each search starts from a clean state, so its result depends only on the engine, the budget and the moves so far. A review therefore repeats exactly, also after an interruption, and results could be computed in advance. Use one thread, since several make a search vary again. Without `Nodes` a review is timed, skips the closer look and varies between runs. Exploring a position is always timed.
 
@@ -100,6 +101,7 @@ A `Cause` is saved as `cause` in each review. It holds a `kind`, and where known
 | `lost-material`, `missed-material` | Material that can be counted on the board |
 | `won-less`, `recaptured-less` | The move wins something, but another wins more |
 | `allowed-promotion`, `missed-promotion` | A pawn promotes and the new piece survives, or nobody can catch the pawn. A new piece that is taken at once counts as material instead |
+| `needed-castling`, `needed-development` | The move came too early, see [timing](#moves-that-come-too-early) |
 
 The tactic says how something was lost or missed. [motif.go](../analysis/motif.go) reads it from the counted line. It is only named when the piece it points at is the one that falls, and when the line shows it.
 
@@ -128,12 +130,36 @@ The slip says what the played move did to let it happen. It is meant for showing
 
 The other half has no slip, because the piece moved on before it fell, several could be meant or none of these fit. The shares come from the same third sample. About 55 random examples from the second sample were read on the board and none was wrong. The text only mentions the slip when no tactic explains more. If the tactic was already there, it says “Overlooks a fork” instead of “Allows a fork”.
 
+### Moves that come too early
+
+Many opening mistakes lose nothing that can be counted. [timing.go](../analysis/timing.go) looks for those that only failed because castling or developing a piece was more urgent. It makes the engine’s move, lets the opponent pass, makes the costly move and searches that position once. If the damage is gone, the move itself was not at fault but came too early.
+
+It gives a reason only when all of these hold:
+
+- No forced mate or counted reason explains the move, and it costs at least 10%.
+- The engine’s move castles, or moves a knight or bishop off its first square, without a capture or check.
+- With both moves made, at most a tenth of the cost remains.
+- The player does not gain more than the cost either. Otherwise the free move alone could have hidden the fault.
+
+Measured on Windows on 2026-12-27 with 6,000 positions from moves 4 to 14 of a fourth puzzle sample, not used while writing the rule. Half used the real mistake and half a random legal move. The reference is Stockfish 18 at 500,000 nodes.
+
+| Engine | Reasons given | Other engine gives the same | Other engine gives none | Reference disagrees |
+| --- | --- | --- | --- | --- |
+| Stockfish 18 | 91 | 70 | 21 | 1 |
+| Caissa 2.0 | 86 | 70 | 16 | 1 |
+
+The engines never gave different reasons here. In the 37 cases where only one gave a reason, the other recommended another move (15), saw more damage left (15) or a cost below 10% (7). In the nine games the round adds five reasons with Stockfish and four with Caissa. Costly moves with a reason rose from 26 to 31 of 90 and from 30 to 34 of 104. Both engines explain 29 of the same moves, 28 with the same kind.
+
+Losing the right to castle is not a reason yet, because the board cannot show what that right was worth.
+
+### Adding a reason
+
 To add a reason:
 
 1. Find it on the board without an engine line, and let the engine confirm it. When in doubt return nil.
 2. Measure it with Stockfish and Caissa. A reason that only one of them supports is not ready.
 3. Add its wording to `Cause.text`. One point, neutral voice, no scores and nothing that the board or badge already shows.
-4. Add positions to [causes.json](../analysis/testdata/causes.json), with at least one where it applies (`kind`) and one that looks similar but must stay silent (`never`). Set `unsound` when the engine rejects the counted move. List the kind in `TestCauses`, which fails without both. Tactics are tested in `TestCountedTactics`, including lines that look like another tactic, and slips in `TestSlips`.
+4. Add positions to [causes.json](../analysis/testdata/causes.json), with at least one where it applies (`kind`) and one that looks similar but must stay silent (`never`). Set `unsound` when the engine rejects the counted move. List the kind in `TestCauses`, which fails without both. Tactics are tested in `TestCountedTactics`, including lines that look like another tactic, slips in `TestSlips` and moves that come too early in `TestTiming`.
 
 Never change the meaning of an existing kind, since saved reviews use it. When someone reports a wrong or weak explanation, add that position to the examples before fixing it.
 

@@ -64,7 +64,7 @@ func (a *Analyzer) Analyze(ctx context.Context, positions []Position) (Report, b
 	if r, err = r.Classify(); err != nil {
 		return Report{}, false, err
 	}
-	for _, round := range []func(context.Context, *Report, []Position) (bool, error){a.closer, a.compare, a.confirm} {
+	for _, round := range []func(context.Context, *Report, []Position) (bool, error){a.closer, a.compare, a.confirm, a.timing} {
 		cached, err := round(ctx, &r, positions)
 		if err != nil {
 			return Report{}, false, err

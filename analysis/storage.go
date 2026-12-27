@@ -13,7 +13,7 @@ const MaxCacheBytes int64 = 256 << 20
 var cacheFolder = regexp.MustCompile("^[a-f0-9]{64}$")
 
 // Includes checkpoints and temporary files left by an abrupt shutdown.
-var cacheReport = regexp.MustCompile(`^((analysis|(closer|comparisons|claims)-v1-[a-f0-9]{64})(\.partial)?\.json|report-[0-9]+)$`)
+var cacheReport = regexp.MustCompile(`^((analysis|(closer|comparisons|claims|timing)-v1-[a-f0-9]{64})(\.partial)?\.json|report-[0-9]+)$`)
 
 // TrimCache removes only known regular report files in digest directories.
 // Never follow directory symlinks or recursively remove a user directory.

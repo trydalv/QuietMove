@@ -71,16 +71,21 @@ func (n narrator) slip(line []step, net int, at chess.Square, by *chess.Move) st
 
 // threatened returns what a reply would win if the player passed.
 func threatened(fen, reply string, depth int) int {
-	f := strings.Fields(fen)
-	if len(f) < 4 {
-		return 0
-	}
-	f[1], f[3] = map[string]string{"w": "b", "b": "w"}[f[1]], "-"
-	results, err := solver.After(strings.Join(f, " "), reply, depth)
+	results, err := solver.After(turned(fen), reply, depth)
 	if err != nil || len(results) == 0 {
 		return 0 // The reply was not possible yet.
 	}
 	return -results[len(results)-1].Gain
+}
+
+// turned gives the move to the other side, as if the player had passed.
+func turned(fen string) string {
+	f := strings.Fields(fen)
+	if len(f) < 4 {
+		return ""
+	}
+	f[1], f[3] = map[string]string{"w": "b", "b": "w"}[f[1]], "-"
+	return strings.Join(f, " ")
 }
 
 func attacked(b *chess.Board, s chess.Square) bool {

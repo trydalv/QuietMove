@@ -39,6 +39,10 @@ const (
 
 	AllowedPromotion = "allowed-promotion"
 	MissedPromotion  = "missed-promotion"
+
+	// The move came too early (see timing.go).
+	NeededCastling    = "needed-castling"
+	NeededDevelopment = "needed-development"
 )
 
 // cause returns a forced mate, or else the counted reason that the engine
@@ -158,6 +162,13 @@ func (c Cause) text(side string) (string, bool) {
 			return fmt.Sprintf("Misses %s.", c.Move), true
 		}
 		return fmt.Sprintf("Misses %s, after which a pawn promotes on %s.", c.Move, c.Square), true
+	case NeededCastling:
+		if c.Move == "O-O-O" {
+			return "Comes too early. The king needed to castle queenside first.", true
+		}
+		return "Comes too early. The king needed to castle first.", true
+	case NeededDevelopment:
+		return fmt.Sprintf("Comes too early. The %s was needed on %s first.", c.Piece, c.From), true
 	}
 	return "", false
 }
