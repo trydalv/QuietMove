@@ -152,7 +152,7 @@ function filters(positions,side=''){
 function scoreText(p){
  return p.terminal||(p.unit==='mate'?(p.value<0?'−M':'M')+Math.abs(p.value):(p.value>0?'+':'')+(p.value/100).toFixed(2))
 }
-function overview(data){
+function overview(data,side){
  let selected=''
  const group=el('players')
  const rated=data.grading.mode==='rating'
@@ -193,7 +193,7 @@ function overview(data){
  const chart=el('chart'),slider=el('cursor'),values=data.summary.advantage,last=values.length-1
  slider.max=last
  slider.value=0
- const showBoard=setupReplay(data.positions,values)
+ const showBoard=setupReplay(data.positions,values,side)
  const notes=studyNotes(data,el('pgn').value)
  const critical=data.positions.flatMap((p,i)=>[...costlyGrades,'Only Move','Brilliant'].includes(p.review?.label)?[i]:[])
  el('critical').hidden=!critical.length
@@ -257,7 +257,7 @@ function plotEvaluation(chart,values,index){
   if(!Number.isFinite(values[index]))return
   c.beginPath();c.arc(x(index),y(index),5,0,Math.PI*2);c.fill()
 }
-function report(data,hit,sample,stored=false,storedID){
+function report(data,hit,sample,stored=false,storedID,side=library.side(data.game)){
 
  leaveVariation()
  const opening=identifyOpening(data),jump=el('openingMove')
@@ -296,7 +296,7 @@ function report(data,hit,sample,stored=false,storedID){
  el('summary').textContent=[data.grading.mode==='rating'?'Rating-aware review':'Objective review',data.game.result==='*'?'':data.game.result,data.engine].filter(Boolean).join(' · ')
  el('results').hidden=false
  setEditor(false)
- overview(data)
+ overview(data,side)
  library.review(data,sample,stored,storedID)
  message(sample?'':hit?'Loaded analysis from the local cache.':'Analysis complete and saved locally.')
  if(!sample)window.scrollTo(0,0)

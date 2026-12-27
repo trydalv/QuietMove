@@ -64,6 +64,8 @@ After solving or revealing a position, click **Played** or **Engine pick** to re
 
 Choose **Retry mistakes** and a side to practice mistakes, blunders, missed chances and missed wins. Play a move before revealing the answer. A hint identifies the starting square. Solving with hints counts, while skipping or revealing the answer does not. The session score resets when you leave practice.
 
+The board is seen from your side. Quiet Move takes the name you imported games for as yours. If it never saw either name in an import, it uses the player with more saved games. A game opened from **Player stats** is seen from the selected player's side. If both are unknown, the board faces the side you practice. **Flip board** (⇅) turns it at any time, until you open another game.
+
 The engine pick and immediate checkmates count as solutions. Other moves besides the original game move also count if a fresh search estimates a loss of at most two percentage points in expected score. Short searches can vary. Press Escape or **Back to game** to return to the original review.
 
 ## Explore variations
@@ -117,7 +119,7 @@ Select a game to load the editor for analysis or GIF export. **Open review** res
 
 Use **Library → Export backup** to move reviews between installations. Keep the JSON file private. **Import backup** checks the PGNs against the recorded positions locally before adding missing reviews. It skips duplicates and never replaces your current games. The separate engine cache retains up to 256 MiB of reports after successful writes. **Engine → Clear analysis cache** leaves your library and Stockfish installed.
 
-Quiet Move sends the requested game ID, TV request or username and archive selection to the relevant provider. It does not upload the PGN editor, library or engine output. Profile responses are reused for five minutes in server memory, capped at 24 MiB total. Individual responses are limited to 16 MiB. Requests run serially and a rate limit pauses requests to that provider for a minute. Offline PGN review and GIF export remain available.
+Quiet Move sends the requested game ID, TV request or username and archive selection to the relevant provider. It does not upload the PGN editor, library or engine output. The last ten usernames whose games you opened or reviewed are kept in the app, so that it can show the board from [your side](#retry-mistakes). Profile responses are reused for five minutes in server memory, capped at 24 MiB total. Individual responses are limited to 16 MiB. Requests run serially and a rate limit pauses requests to that provider for a minute. Offline PGN review and GIF export remain available.
 
 ## Saving GIFs
 
@@ -161,6 +163,6 @@ Choose any combination of the checkboxes, then click **Create GIF**. Quiet Move 
 
 With the default orientation and player names present, Black appears above the board and White below. Each player's last move, grade and score stay beside their name until they move again. Ratings printed beside names come from the PGN. The GIF loops directly from the final board position to the start.
 
-The player strips show accuracy and the pieces each player has captured so far. Choose **Flip board** (⇅) to reverse the player strips, coordinates and evaluation bar. The bar uses the same scale as the GIF. Scores always use White's perspective. Flipping the review leaves exported GIFs unchanged.
+The player strips show accuracy and the pieces each player has captured so far. A review opens from [your side](#retry-mistakes) if Quiet Move knows your name, and otherwise with White at the bottom. Choose **Flip board** (⇅) to reverse the player strips, coordinates and evaluation bar. The bar uses the same scale as the GIF. Scores always use White's perspective. Flipping the review leaves exported GIFs unchanged.
 
 **Save PNG** saves the full game's summary and graph, summary alone or graph alone. Active table filters do not change the exported image.

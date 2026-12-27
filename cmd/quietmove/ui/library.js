@@ -24,7 +24,7 @@ function identifyOpening(data){
 const library=(()=>{
  const dialog=el('library'),save=el('saveGame'),notice=el('storageNotice')
  let dbPromise,current,items=[],favorites=false,historyPromise
- const knownOpenings=new Map()
+ const knownOpenings=new Map(),savedGames=new Map()
  const normalize=pgn=>pgn.trim().replaceAll('\r\n','\n')
  // Older library records have only the original PGN Opening tag. Enrich them
  // in memory so opening search works without rewriting a user's saved games.
@@ -125,8 +125,37 @@ const library=(()=>{
   }catch{backupStatus.textContent='Import failed. Check the backup version, game data and available local storage.'}
   finally{el('restoreBackup').disabled=false}
  }
+ // Names whose games were imported, the latest first.
+ function imported(){
+  try{return JSON.parse(localStorage.getItem('quiet.names'))||[]}catch{return []}
+ }
+ function remember(name){
+  const key=name.toLowerCase()
+  try{localStorage.setItem('quiet.names',JSON.stringify([key,...imported().filter(other=>other!==key)].slice(0,10)))}catch{}
+ }
+ function countNames(games){
+  savedGames.clear()
+  for(const name of games.flatMap(g=>[g.white,g.black])){
+   const key=name?.trim().toLowerCase()
+   savedGames.set(key,(savedGames.get(key)||0)+1)
+  }
+ }
+ // The user is the player whose games were imported. Between two such players,
+ // or without one, it is the player with more saved games.
+ function side(game){
+  const names=imported()
+  const [white,black]=[game.white,game.black].map(name=>{
+   const key=name?.trim().toLowerCase()
+   if(!key||key==='?')return [0,0,0]
+   const at=names.indexOf(key)
+   return [at<0?0:1,savedGames.get(key)||0,-at]
+  })
+  const i=white.findIndex((value,i)=>value!==black[i])
+  return i<0?'':white[i]>black[i]?'White':'Black'
+ }
  async function metadata(){
   const games=await transaction('readonly',store=>store.getAll())
+  countNames(games)
   const missing=games.filter(g=>!g.indexedOpening&&!knownOpenings.has(g.id))
   if(missing.length)await transaction('readonly',(_,reviews)=>{
    for(const g of missing){
@@ -295,7 +324,8 @@ const library=(()=>{
   }
   return b
  }
- async function restore(item,ply=0,source=dialog){
+ // Opens a saved game, seen from the given side or else from the user's.
+ async function restore({item,ply=0,side},source=dialog){
   const record=await transaction('readonly',(_,reviews)=>reviews.get(item.id))
   if(!record)throw Error('Missing review')
   if(!replacePGN(record.pgn,true))return
@@ -304,7 +334,7 @@ const library=(()=>{
   el('ratings').hidden=item.mode!=='rating'
   el('whiteElo').value=record.white
   el('blackElo').value=record.black
-  report(record.data,true,false,true,item.id)
+  report(record.data,true,false,true,item.id,side)
   if(ply){
    el('cursor').value=ply
    el('cursor').dispatchEvent(new Event('input'))
@@ -348,7 +378,7 @@ const library=(()=>{
  // Goes through positions of different games one by one.
  async function practice(list){
   const target=list[0],left=list.slice(1)
-  if(!await restore(target.item))return
+  if(!await restore({...target,ply:0}))return
   el('train').startDue(target.ply,left.length?()=>practice(left):null,left.length)
   el('study').scrollIntoView({block:'start'})
  }
@@ -382,7 +412,7 @@ const library=(()=>{
    })
    star.setAttribute('aria-label','Favorite '+g.white+' vs '+g.black)
    star.setAttribute('aria-pressed',g.favorite)
-   const game=button(g.white+' vs '+g.black,()=>restore(g))
+   const game=button(g.white+' vs '+g.black,()=>restore({item:g}))
    const detail=document.createElement('span')
    detail.textContent=[g.result==='*'?'':g.result,g.date||new Date(g.time).toLocaleDateString(),g.event,g.opening].filter(Boolean).join(' · ')
    const stats=document.createElement('span')
@@ -468,7 +498,8 @@ const library=(()=>{
   items=await metadata()
   await el('statsTab').onclick()
  }
- return {review,history,reviewed,restore,backup,merge,schedule,duePositions,newJobs,showHabits}
+ transaction('readonly',games=>games.getAll()).then(countNames,()=>{})
+ return {review,history,reviewed,restore,backup,merge,schedule,duePositions,newJobs,showHabits,remember,side}
 })()
 
 // Use objective grades throughout so rating overrides cannot change the totals.
@@ -544,7 +575,7 @@ function showStats(rows,actions){
   moments.replaceChildren()
   function link(game,ply=0){
    const b=document.createElement('button')
-   b.onclick=()=>restore(game.item,ply).catch(()=>info.textContent='Could not reopen this review.')
+   b.onclick=()=>restore({item:game.item,ply,side:game.side}).catch(()=>info.textContent='Could not reopen this review.')
    return b
   }
   for(const game of games.slice(0,12).reverse()){

@@ -25,10 +25,11 @@ async function reviewChecks(){
 
  const positions=[{bestMove:'e2e4',value:20},{after:'d4',value:-100,review:{side:'White',label:'Mistake',recommendedSAN:'e4'}}]
  const button=(text,onclick)=>Object.assign(document.createElement('button'),{textContent:text,onclick})
- let move
- const practice=setupPractice(positions,button,(_,m)=>move=m,noop,noop,noop,noop)
+ let move,faced
+ const practice=setupPractice(positions,button,(_,m)=>move=m,noop,noop,noop,noop,side=>faced=side)
  el('train').click()
  el('choices').querySelector('button').click()
+ check(faced==='White','board does not face the practiced side')
  const entry={p:{played:'e2e4',after:'e4'}}
  for(const reveal of [false,true]){
   if(reveal)el('answer').click()
@@ -48,6 +49,18 @@ async function reviewChecks(){
  el('choices').querySelector('button').click()
  practice.render({p:{played:'g1f3',after:'1. Nf3'}},1)
  check(el('prompt').textContent==='Solved'&&el('feedback').textContent.includes('prefers e4'),'explained move rejected')
+ // Its continuation arrives later, or not at all if the engine is busy.
+ const box=el('comparison')
+ check(box.textContent.includes('Checking the continuation'),'continuation not announced')
+ practice.error('The engine is busy.')
+ check(!box.textContent.includes('Checking')&&box.textContent.includes('Your move · 1. Nf3'),'failed continuation still pending: '+box.textContent)
+ el('again').click()
+ check(move==='g1f3','retried another move')
+ const evaluated={played:'g1f3',after:'1. Nf3',legal:[],unit:'cp',value:30}
+ practice.render({p:{...evaluated,unit:undefined},frame:{board:[]}},1)
+ practice.render({p:evaluated,frame:{board:[]},lines:[{san:['d5','d4'],unit:'cp',value:30}]},1)
+ check(box.textContent.includes('Possible line · d5 d4')&&box.textContent.includes('→ +0.30'),'continuation missing: '+box.textContent)
+ check(el('feedback').textContent.includes('prefers e4'),'verdict lost: '+el('feedback').textContent)
  el('train').click()
  el('choices').querySelector('button').click()
  el('answer').click()
@@ -204,7 +217,42 @@ async function reviewChecks(){
  importBar[1].click()
  await until(()=>el('library').open&&!el('imports').open&&!el('statistics').hidden&&el('habitList').children.length,'habits not shown')
  check(el('statsPlayer').value==='anna'&&el('statsInfo').textContent.includes('8 unique games'),'wrong player: '+el('statsInfo').textContent)
- el('library').close()
+ // The board is seen from the side of the player whose games were imported.
+ const corner=()=>el('replay').firstElementChild.getAttribute('aria-label').slice(0,2)
+ const reviewOf=await library.reviewed()
+ const reopen=async pgn=>{
+  markSaved(el('pgn').value)
+  check(await library.restore({item:reviewOf(pgn)}),'game not opened')
+ }
+ await reopen(online(12,600))
+ check(corner()==='h1'&&el('flip').getAttribute('aria-pressed')==='true','Black is not at the bottom')
+ el('train').click()
+ el('choices').querySelector('button').click()
+ check(boardMode.training&&corner()==='h1','practice turned the board')
+ el('flip').click()
+ check(corner()==='a8','board cannot be turned in practice')
+ el('endTraining').click()
+ check(corner()==='a8','practice forgot the chosen view')
+ await reopen(names(1))
+ check(corner()==='a8','White is not at the bottom')
+ await reopen(online(12,600))
+ check(corner()==='h1','view of an earlier game kept')
+ // The statistics of an opponent open the game from the opponent's side.
+ await el('openLibrary').onclick()
+ await el('statsTab').onclick()
+ el('statsPlayer').value='guest 12'
+ el('statsPlayer').onchange()
+ markSaved(el('pgn').value)
+ el('trend').querySelector('button').click()
+ await until(()=>!el('library').open,'game not opened from the statistics')
+ check(corner()==='a8','not seen from the selected player')
+ check(library.side({white:'Guest 1',black:' ANNA '})==='Black','name not recognized')
+ check(!library.side({white:'?',black:''})&&!library.side({white:'Guest 1',black:'Guest 2'}),'side of unknown players')
+ library.remember('Guest 1')
+ check(library.side({white:'Guest 1',black:'Anna'})==='Black','an opponent whose games were imported took over')
+ check(library.side({white:'Guest 1',black:'Guest 2'})==='White','imported name ignored')
+ localStorage.removeItem('quiet.names')
+ check(library.side({white:'Guest 1',black:'Anna'})==='Black','player with more saved games ignored')
  window.fetch=realFetch
  updates=engineUpdates
  localStorage.clear()

@@ -1,6 +1,7 @@
 // Training reuses the variation board. The recorded move and evaluation
 // remain hidden until the player solves the position or asks for the answer.
-function setupPractice(positions,button,enter,exit,clear,replayChoice,resetChoice){
+// If the user's side is unknown, the board faces the side that is practiced.
+function setupPractice(positions,button,enter,exit,clear,replayChoice,resetChoice,face){
  const choices=el('choices'),feedback=el('feedback')
  const errors=positions.map((p,i)=>i).filter(i=>costlyGrades.includes(positions[i].review?.label))
  let queue=[],step=0,outcomes=[],locked=false,finished=false
@@ -14,7 +15,9 @@ function setupPractice(positions,button,enter,exit,clear,replayChoice,resetChoic
   return /^(missed-|won-less|recaptured-less)/.test(kind)&&move!==original().review.recommendedSAN?move:''
  }
  const comparison=el('comparison')
- let showingPlayed=false,lastComparison,verdict
+ // The solution is the move that ended the exercise. It may differ from the
+ // engine's favorite.
+ let showingPlayed=false,lastComparison,verdict,solution
  el('train').textContent='Retry mistakes · '+errors.length
  el('train').disabled=!errors.length
  el('train').title=errors.length?'Practice the costly moves of this game':'No costly moves in this review'
@@ -29,6 +32,7 @@ function setupPractice(positions,button,enter,exit,clear,replayChoice,resetChoic
   step=0
   choices.hidden=true
   el('exercise').hidden=false
+  face(original().review.side)
   start()
  }
  el('train').onclick=()=>{
@@ -50,6 +54,7 @@ function setupPractice(positions,button,enter,exit,clear,replayChoice,resetChoic
     outcomes=[]
     choices.hidden=true
     el('exercise').hidden=false
+    if(side!=='Both sides')face(side)
     start()
    }))
   }
@@ -79,9 +84,9 @@ function setupPractice(positions,button,enter,exit,clear,replayChoice,resetChoic
   enter(queue[step]-1)
   el('replay').focus({preventScroll:true})
  }
- function compare({p,lines,tactic,frame}){
-  if(lastComparison?.p===p&&lastComparison.lines===lines)return
-  lastComparison={p,lines}
+ function compare({p,lines,tactic,frame},failed=false){
+  if(lastComparison?.p===p&&lastComparison.lines===lines&&lastComparison.failed===failed)return
+  lastComparison={p,lines,tactic,frame,failed}
   const focused=comparison.contains(document.activeElement)?document.activeElement.dataset.choice:null
   const game=original(),side=game.review.side
   const opponent=side==='White'?'Black':'White'
@@ -97,7 +102,7 @@ function setupPractice(positions,button,enter,exit,clear,replayChoice,resetChoic
    article.setAttribute('aria-pressed',played===showingPlayed)
    article.title='Replay '+position.after+' on the board'
    const score=document.createElement('span')
-   const end=position.unit||position.terminal?scoreText(position):'…'
+   const end=position.unit||position.terminal?scoreText(position):failed?'—':'…'
    score.textContent=scoreText(before())+' → '+end
    title.append(label,score)
    article.append(title,detail)
@@ -115,7 +120,7 @@ function setupPractice(positions,button,enter,exit,clear,replayChoice,resetChoic
    (reply?'The engine recommends '+reply+' for '+opponent+'.':'')
   card('Played · '+game.after,game,problem,reply&&!problem.includes(reply)?'Engine reply · '+reply:'',true)
   const pick=p.played===before().bestMove
-  let why='Checking the continuation…'
+  let why=failed?'The continuation is not available.':'Checking the continuation…'
   if(p.terminal)why=p.terminal==='checkmate'?side+' delivers checkmate.':'This secures a draw.'
   else if(lines){
    const best=lines[0]
@@ -143,9 +148,10 @@ function setupPractice(positions,button,enter,exit,clear,replayChoice,resetChoic
   }
   card((pick?'Engine pick · ':'Your move · ')+p.after,p,why,lines?'Possible line · '+lines[0].san.join(' '):'')
  }
- function reveal(success,text){
+ function reveal(success,text,move){
   if(locked)return
   locked=true
+  solution=move
   clear()
   library.schedule(before(),success,outcomes[step]==='hinted')
   outcomes[step]=success?'solved':'revealed'
@@ -166,9 +172,9 @@ function setupPractice(positions,button,enter,exit,clear,replayChoice,resetChoic
   el('hintMove').hidden=true
  }
  el('answer').onclick=()=>{
-  reveal(false,'Solution · '+[original().review.recommendedSAN,explained()].filter(Boolean).join(' or '))
+  reveal(false,'Solution · '+[original().review.recommendedSAN,explained()].filter(Boolean).join(' or '),before().bestMove)
   el('prompt').textContent='Engine solution'
-  enter(queue[step]-1,before().bestMove)
+  enter(queue[step]-1,solution)
  }
  el('advance').onclick=()=>{
   resetChoice()
@@ -199,21 +205,20 @@ function setupPractice(positions,button,enter,exit,clear,replayChoice,resetChoic
  function render(entry,index){
   if(!index||finished)return
   const {p,lines}=entry
-  const best=before().bestMove
   if(locked){
-   if(p.played===best){
+   if(p.played===solution){
     if(lines||p.terminal)feedback.textContent=verdict
     compare(entry)
    }
    return
   }
-  if(p.played===best||p.terminal==='checkmate'){
-   reveal(true,p.after+(p.terminal==='checkmate'?' is checkmate!':' matches the engine’s choice.'))
+  if(p.played===before().bestMove||p.terminal==='checkmate'){
+   reveal(true,p.after+(p.terminal==='checkmate'?' is checkmate!':' matches the engine’s choice.'),p.played)
    compare(entry)
    return
   }
   if(explained()&&p.after.replace(/^\d+\.+\s*/,'')===explained()){
-   reveal(true,p.after+' is the move from the explanation. The engine slightly prefers '+original().review.recommendedSAN+'.')
+   reveal(true,p.after+' is the move from the explanation. The engine slightly prefers '+original().review.recommendedSAN+'.',p.played)
    compare(entry)
    return
   }
@@ -223,7 +228,7 @@ function setupPractice(positions,button,enter,exit,clear,replayChoice,resetChoic
   const score=p.terminal?0.5:expected(lines[0].wdl)
   const loss=expected(before().wdl)-score
   if(p.played!==original().played&&loss<=0.02){
-   reveal(true,p.after+' is a strong alternative. The engine originally preferred '+original().review.recommendedSAN+'.')
+   reveal(true,p.after+' is a strong alternative. The engine originally preferred '+original().review.recommendedSAN+'.',p.played)
    compare(entry)
    return
   }
@@ -237,12 +242,13 @@ function setupPractice(positions,button,enter,exit,clear,replayChoice,resetChoic
   const retry=el('again')
   retry.hidden=false
   if(!locked)return
+  if(lastComparison)compare(lastComparison,true)
   retry.textContent='Retry analysis'
   retry.onclick=()=>{
    retry.hidden=true
    showingPlayed=false
    feedback.textContent='Checking the continuation…'
-   enter(queue[step]-1,before().bestMove)
+   enter(queue[step]-1,solution)
   }
  }
  return {get active(){return boardMode.training},get locked(){return locked},render,error}

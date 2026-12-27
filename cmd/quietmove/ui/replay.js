@@ -92,11 +92,14 @@ function describeMove(previous,p){
  }
 }
 
-function setupReplay(positions,values) {
+// The view chosen for games without a known player.
+let flippedByHand=false
+// The board is seen from the given side, if there is one.
+function setupReplay(positions,values,side) {
  const frames=snapshots(positions),board=el('replay'),rows=el('rows').rows
  const slider=el('cursor'),list=el('rows').closest('.table')
  let end=positions.length-1
- let flipped=el('flip').getAttribute('aria-pressed')==='true'
+ let flipped=side?side==='Black':flippedByHand
  function orient(){
   el('flip').setAttribute('aria-pressed',flipped)
   el('players').classList.toggle('flipped',flipped)
@@ -162,13 +165,19 @@ function setupReplay(positions,values) {
   board,tiles,men,positions,frames,paint,place,values,
   orientSquare:sq=>flipped?63-sq:sq,
   current:()=>current,
+  face:player=>{if(!side)turn(player==='Black')},
   getPGN:()=>el('pgn').value,
   restore:()=>show(current,true)
  })
  leaveVariation=variation.exit
  el('flip').onclick=()=>{
+  turn(!flipped)
+  if(!side)flippedByHand=flipped
+ }
+ function turn(value){
+  if(flipped===value)return
   board.classList.add('flipping')
-  flipped=!flipped
+  flipped=value
   orient()
   variation.clear()
   if(variation.active)variation.redraw()

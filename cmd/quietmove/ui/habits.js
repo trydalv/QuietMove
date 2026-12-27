@@ -28,7 +28,7 @@ const habits=(()=>{
   detail.textContent=habit.detail||''
   train.textContent='Practice '+plural(habit.count,'position')
   const failed=()=>info.textContent='Could not reopen this review.'
-  train.onclick=()=>practice(habit.moves.map(m=>({item:games[m.game].item,ply:m.ply}))).catch(failed)
+  train.onclick=()=>practice(habit.moves.map(m=>({item:games[m.game].item,ply:m.ply,side:games[m.game].side}))).catch(failed)
   row.append(detail,train)
   box.append(head,row)
   for(const m of habit.moves){
@@ -37,7 +37,7 @@ const habits=(()=>{
    b.textContent=move+' · vs '+game.opponent
    why.textContent=reason||''
    b.append(why)
-   b.onclick=()=>restore(game.item,m.ply).catch(failed)
+   b.onclick=()=>restore({item:game.item,ply:m.ply,side:game.side}).catch(failed)
    box.append(b)
   }
   return box

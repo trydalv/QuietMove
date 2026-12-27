@@ -26,7 +26,10 @@ function importGames(){
   reopen.className='reopen'
   reopen.textContent='Open review'
   reopen.title=[item.opening,item.mode==='rating'?'Rating-aware':'Objective',item.accuracy].filter(Boolean).join(' · ')
-  reopen.onclick=()=>library.restore(item,0,dialog).catch(()=>status.textContent='Review unavailable. Select the game to load its PGN.')
+  reopen.onclick=()=>{
+   library.remember(profile)
+   library.restore({item},dialog).catch(()=>status.textContent='Review unavailable. Select the game to load its PGN.')
+  }
   row.append(reopen)
  }
  async function refreshReviews(){
@@ -91,6 +94,7 @@ function importGames(){
    if(profile!==name||result.hidden||!dialog.open)return
    const games=matching().slice(0,wanted)
    if(!games.length){status.textContent=status.textContent||'All matching games have a review or are waiting for one.';return}
+   library.remember(name)
    queue.add(library.newJobs(games).map(job=>({...job,store:async data=>{await job.store(data);refreshReviews()}})),name)
   }finally{start.disabled=false}
  }
@@ -140,6 +144,7 @@ function importGames(){
     b.onclick=()=>{
      loadPublic(dialog,pgn)
      if(!dialog.open){
+      library.remember(profile)
       list.querySelector('[aria-current]')?.removeAttribute('aria-current')
       b.setAttribute('aria-current','true')
      }

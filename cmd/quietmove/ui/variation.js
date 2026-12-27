@@ -1,12 +1,12 @@
 let branchesPromise
 // The replay cursor stays at the selected PGN row. The variation has its
 // own timeline and an abortable search for the currently displayed node.
-function setupVariation({board,tiles,men,positions,frames,paint,place,values,orientSquare,current,restore,getPGN}){
+function setupVariation({board,tiles,men,positions,frames,paint,place,values,orientSquare,current,face,restore,getPGN}){
  const status=el('lineStatus'),promotion=el('promotion')
  let trail=[],index=0,base=0,waiting=false,returnFocus
  let selected=-1,drag=null,queued=null
  const node=()=>trail[index]
- const practice=setupPractice(positions,button,enter,exit,clear,replayChoice,resetChoice)
+ const practice=setupPractice(positions,button,enter,exit,clear,replayChoice,resetChoice,face)
  let choice=null,choiceTimer
  function resetChoice(){
   clearTimeout(choiceTimer)

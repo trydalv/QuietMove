@@ -129,7 +129,7 @@ The review screen follows a layout the user chose on 2026-12-27: a recap with ac
 ### IP-08 · Review, training and sharing
 
 - [ ] Integrate progress, pause, grades, graph, summary, critical moments, comparisons, local openings, explorations and deeper searches. Require stronger evidence for exceptional grades.
-- [ ] Port both interactive practice choices, solution rewind, alternatives, hints, due positions and saved lines. Explain tactics only when supported by verified continuations.
+- [ ] Port both interactive practice choices, solution rewind, alternatives, hints, due positions and saved lines. Show the board from the side of the imported player, as on desktop (`side` in [library.js](../cmd/quietmove/ui/library.js)). Explain tactics only when supported by verified continuations.
 - [ ] Show repeated mistakes from saved reviews. The counting is shared and works on desktop (`HabitsOf` in [habits.go](../analysis/habits.go)). It needs the saved library from IP-07.
 - [ ] Preview and share a game or critical clip with a hide-names option covering images and filenames. Add explicit share-in for PGN text/files only after reviewing that extra entry point.
 
