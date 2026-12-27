@@ -12,6 +12,9 @@ import (
 type Line struct {
 	Score
 	Move string `json:"move"`
+	// PV is the start of the engine's line in UCI notation, Move included.
+	// Reviews cached before it was recorded leave it empty.
+	PV string `json:"pv,omitempty"`
 }
 type Comparison struct {
 	First  Line `json:"first"`
@@ -25,7 +28,7 @@ func (p *Comparison) update(f []string, s Score) bool {
 	if j < 0 || j+1 >= len(f) || k < 0 || k+1 >= len(f) || slices.Contains(f, "upperbound") || slices.Contains(f, "lowerbound") {
 		return false
 	}
-	line := Line{s, f[k+1]}
+	line := Line{s, f[k+1], principal(f)}
 	switch f[j+1] {
 	case "1":
 		p.First = line
@@ -74,6 +77,7 @@ func (a *Analyzer) Analyze(ctx context.Context, positions []Position) (Report, b
 		}
 	}
 	if !slices.Contains(check, true) {
+		narrate(&r)
 		return r, hit, nil
 	}
 	deep, cached, err := a.cached(ctx, positions, check)
@@ -92,6 +96,7 @@ func (a *Analyzer) Analyze(ctx context.Context, positions []Position) (Report, b
 		before.Comparison = pair
 		refine(*before, after, deep.Positions[i])
 	}
+	narrate(&r)
 	return r, hit && cached, nil
 }
 
@@ -106,7 +111,6 @@ func refine(before Evaluation, after *Evaluation, verified Evaluation) {
 	if after.Move != pair.First.Move {
 		if review.Loss >= .2 && first >= 1800 && after.points(black) <= 1200 && (after.Terminal == "stalemate" || verified.Depth > 0 && verified.points(black) <= 1200) {
 			review.Label = "Missed Win"
-			review.Reason = "The engine found a winning continuation, but the played move left at most a small edge."
 		}
 		return
 	}
@@ -138,16 +142,6 @@ func refine(before Evaluation, after *Evaluation, verified Evaluation) {
 		review.Label = "Great"
 	} else {
 		return
-	}
-	if start, err := chess.FEN(before.FEN); err == nil {
-		pos := chess.NewGame(start).Position()
-		for _, m := range pos.ValidMoves() {
-			if m.String() == pair.Second.Move {
-				alternative := chess.AlgebraicNotation{}.Encode(pos, m)
-				review.Reason = fmt.Sprintf("The engine evaluates %s at %s and %s at %s from White’s perspective.", review.Recommended, displayScore(pair.First.Score), alternative, displayScore(pair.Second.Score))
-				break
-			}
-		}
 	}
 }
 

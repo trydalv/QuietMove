@@ -24,6 +24,7 @@ type Evaluation struct {
 	Position
 	Score
 	Best       string      `json:"bestMove,omitempty"`
+	PV         string      `json:"pv,omitempty"`
 	Review     *Review     `json:"review,omitempty"`
 	Comparison *Comparison `json:"comparison,omitempty"`
 }
@@ -102,7 +103,7 @@ func evaluate(ctx context.Context, engine Engine, cfg Settings, positions []Posi
 			e.WDL[1] = 1000
 		default:
 			if i < len(saved) {
-				e.Score, e.Best, e.Comparison = saved[i].Score, saved[i].Best, saved[i].Comparison
+				e.Score, e.Best, e.PV, e.Comparison = saved[i].Score, saved[i].Best, saved[i].PV, saved[i].Comparison
 				break
 			}
 			line, pair, err := session.Evaluate(positions[: i+1 : i+1])
@@ -115,7 +116,7 @@ func evaluate(ctx context.Context, engine Engine, cfg Settings, positions []Posi
 			if err := validateResult(pos, line, pair); err != nil {
 				return r, fmt.Errorf("position %d: %w", i, err)
 			}
-			e.Score, e.Best, e.Comparison = line.Score, line.Move, pair
+			e.Score, e.Best, e.PV, e.Comparison = line.Score, line.Move, line.PV, pair
 			searched = true
 		}
 		r.Positions = append(r.Positions, e)

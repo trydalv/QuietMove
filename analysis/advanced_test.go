@@ -35,7 +35,7 @@ func TestAdvancedGrades(t *testing.T) {
 			}
 			return Score{Depth: 15, WDL: [3]int{n, 0, 1000 - n}, Unit: "cp"}
 		}
-		b := Evaluation{Best: "e2e4", Comparison: &Comparison{First: Line{scoreFor(tt.first), "e2e4"}, Second: Line{scoreFor(tt.second), "d2d4"}}}
+		b := Evaluation{Best: "e2e4", Comparison: &Comparison{First: Line{Score: scoreFor(tt.first), Move: "e2e4"}, Second: Line{Score: scoreFor(tt.second), Move: "d2d4"}}}
 		a := Evaluation{Position: Position{Move: b.Best}, Score: scoreFor(tt.after), Review: &Review{Side: tt.side, Label: tt.base}}
 		if tt.base == "Blunder" {
 			a.Move = "d2d4"

@@ -87,7 +87,7 @@ func (s *uciReview) Evaluate(history []Position) (Line, *Comparison, error) {
 		}
 	}
 	e, err := searchPosition(s.session, s.millis, command.String(), history[len(history)-1], s.compare)
-	return Line{Score: e.Score, Move: e.Best}, e.Comparison, err
+	return Line{Score: e.Score, Move: e.Best, PV: e.PV}, e.Comparison, err
 }
 
 // UCI reports scores for the side to move. Store everything from White's side.
@@ -164,7 +164,7 @@ func searchPosition(u uciSession, millis int, history string, pos Position, comp
 					if pair.update(f, s) {
 						complete := pair
 						e.Comparison = &complete
-						e.Score, e.Best = complete.First.Score, complete.First.Move
+						e.Score, e.Best, e.PV = complete.First.Score, complete.First.Move, complete.First.PV
 					}
 					if e.Comparison != nil {
 						return
@@ -172,7 +172,7 @@ func searchPosition(u uciSession, millis int, history string, pos Position, comp
 				}
 				if j := slices.Index(f, "multipv"); j < 0 || j+1 < len(f) && f[j+1] == "1" {
 					if pv := slices.Index(f, "pv"); pv >= 0 && pv+1 < len(f) {
-						e.Score, e.Best = s, f[pv+1]
+						e.Score, e.Best, e.PV = s, f[pv+1], principal(f)
 					}
 				}
 			}
@@ -185,6 +185,15 @@ func searchPosition(u uciSession, millis int, history string, pos Position, comp
 		return e, fmt.Errorf("missing score or WDL")
 	}
 	return e, nil
+}
+
+// principal returns the first moves of an info line. Later ones are guesses.
+func principal(f []string) string {
+	pv := slices.Index(f, "pv")
+	if pv < 0 {
+		return ""
+	}
+	return strings.Join(f[pv+1:min(len(f), pv+1+maxPV)], " ")
 }
 
 type uciSession struct {

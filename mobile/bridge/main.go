@@ -65,6 +65,11 @@ func QMPieces() *C.char {
 	return reply(func() (any, error) { return mobile.Pieces() })
 }
 
+//export QMBadges
+func QMBadges() *C.char {
+	return reply(func() (any, error) { return mobile.Badges() })
+}
+
 // QMReview blocks until the review finishes or is cancelled.
 //
 //export QMReview

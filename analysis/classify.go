@@ -48,6 +48,9 @@ func (r Report) Classify() (Report, error) {
 		for _, played := range legal {
 			if played.String() == after.Move {
 				review.Tactic = explain(pos.Update(played), played, before.Best, san, after.Best)
+				if t := review.Tactic; t != nil && t.Name == "Unanswered capture" && evenTrade(pos.Board(), played, after.Best) {
+					review.Tactic = nil
+				}
 				if review.Tactic == nil && review.Loss >= 0.05 && after.Terminal == "" {
 					if idea := movePattern(pos.Update(pick), pick); idea != nil {
 						review.Tactic = &Tactic{"Missed opportunity", san + " · " + idea.Name + ". " + idea.Detail, ""}
@@ -59,6 +62,12 @@ func (r Report) Classify() (Report, error) {
 		after.Review = &review
 	}
 	return r, nil
+}
+
+// evenTrade reports that the reply only takes back on the same square, where
+// the played move already won at least as much.
+func evenTrade(b *chess.Board, played *chess.Move, reply string) bool {
+	return len(reply) >= 4 && reply[2:4] == played.S2().String() && worth[b.Piece(played.S2()).Type()] >= worth[b.Piece(played.S1()).Type()]
 }
 
 // Each WDL entry is per thousand. Count half-points to keep comparisons

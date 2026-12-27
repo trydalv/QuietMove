@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"image/color"
 	"image/png"
 	"sync"
 	"time"
@@ -55,6 +56,32 @@ func Pieces() (map[string][]byte, error) {
 	return out, nil
 }
 
+// Badge is the desktop artwork for one grade. Colors are red, green, blue.
+type Badge struct {
+	Label string `json:"label"`
+	Fill  [3]int `json:"fill"`
+	Text  [3]int `json:"text"`
+	Icon  []byte `json:"icon"`
+}
+
+func Badges() ([]Badge, error) {
+	styles, err := replay.BadgeStylesAt(4)
+	if err != nil {
+		return nil, err
+	}
+	var out []Badge
+	for _, s := range styles {
+		var buf bytes.Buffer
+		if err := png.Encode(&buf, s.Icon); err != nil {
+			return nil, err
+		}
+		out = append(out, Badge{s.Label, rgb(s.Fill), rgb(s.Text), buf.Bytes()})
+	}
+	return out, nil
+}
+
+func rgb(c color.RGBA) [3]int { return [3]int{int(c.R), int(c.G), int(c.B)} }
+
 type Request struct {
 	PGN      string            `json:"pgn"`
 	Settings analysis.Settings `json:"settings"`
@@ -63,10 +90,12 @@ type Request struct {
 }
 
 type Review struct {
-	Report    analysis.Report  `json:"report"`
-	Summary   analysis.Summary `json:"summary"`
-	Cached    bool             `json:"cached"`
-	Cancelled bool             `json:"cancelled"`
+	Report  analysis.Report  `json:"report"`
+	Summary analysis.Summary `json:"summary"`
+	// Alternatives lets the app replay each costly move and the better one.
+	Alternatives []analysis.Alternative `json:"alternatives"`
+	Cached       bool                   `json:"cached"`
+	Cancelled    bool                   `json:"cancelled"`
 	// CancelMS runs from the request to the engine being fully stopped.
 	CancelMS int64 `json:"cancelMS"`
 	WallMS   int64 `json:"wallMS"`
@@ -159,6 +188,6 @@ func (c *Core) Review(req Request) (Review, error) {
 	if err != nil {
 		return Review{}, err
 	}
-	out.Report, out.Summary, out.Cached = report, report.Summary(), hit
+	out.Report, out.Summary, out.Alternatives, out.Cached = report, report.Summary(), report.Alternatives(), hit
 	return out, nil
 }

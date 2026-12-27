@@ -2,6 +2,7 @@
 #pragma once
 char *QMGame(char *pgn);
 char *QMPieces(void);
+char *QMBadges(void);
 char *QMReview(char *request);
 char *QMProgress(void);
 void QMCancel(void);

@@ -197,20 +197,23 @@ type BadgeStyle struct {
 }
 
 // BadgeStyles gives the analysis UI the same colors and artwork as the GIF.
-func BadgeStyles() ([]BadgeStyle, error) {
+func BadgeStyles() ([]BadgeStyle, error) { return BadgeStylesAt(1) }
+
+// BadgeStylesAt draws the symbols larger, for screens with a high density.
+func BadgeStylesAt(scale int) ([]BadgeStyle, error) {
 	f, err := opentype.Parse(dejavusans.TTF)
 	if err != nil {
 		return nil, err
 	}
-	face, err := opentype.NewFace(f, &opentype.FaceOptions{Size: 26, DPI: 72})
+	face, err := opentype.NewFace(f, &opentype.FaceOptions{Size: float64(26 * scale), DPI: 72})
 	if err != nil {
 		return nil, err
 	}
 	defer face.Close()
 	styles := make([]BadgeStyle, 0, len(badges))
 	for _, b := range badges {
-		d := gg.NewContext(41, 41)
-		b.drawSymbol(d, 100, face)
+		d := gg.NewContext(41*scale, 41*scale)
+		b.drawSymbol(d, 100*scale, face)
 		styles = append(styles, BadgeStyle{b.label, b.fill, b.foreground(), d.Image()})
 	}
 	return styles, nil

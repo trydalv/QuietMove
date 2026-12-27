@@ -2,6 +2,7 @@ import SwiftUI
 
 extension Color {
     static let paper = Color(red: 0x14 / 255, green: 0x1c / 255, blue: 0x19 / 255)
+    static let card = Color(red: 0x20 / 255, green: 0x2b / 255, blue: 0x27 / 255)
     static let boardLight = Color(red: 242 / 255, green: 218 / 255, blue: 182 / 255)
     static let boardDark = Color(red: 177 / 255, green: 124 / 255, blue: 86 / 255)
 }
@@ -54,8 +55,11 @@ struct QuietMoveApp: App {
     private func selfTest() async {
         let passed = await measurements.runChecks()
         for line in measurements.lines { print("SELFTEST \(line)") }
+        let problem = await model.selfTest()
+        print("SELFTEST Review screen: \(problem ?? "OK, \(model.alternatives.count) comparisons, \(BadgeView.count) badges")")
+        if !passed || problem != nil { print("SELFTEST FAILED") }
         fflush(stdout)
-        exit(passed ? 0 : 1)
+        exit(passed && problem == nil ? 0 : 1)
     }
 }
 

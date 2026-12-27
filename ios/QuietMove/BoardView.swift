@@ -5,6 +5,7 @@ struct BoardView: View {
     let fen: String
     let played: String?
     let flipped: Bool
+    var badge: String?
 
     private static let art: [Character: Image] = {
         var images: [Character: Image] = [:]
@@ -47,7 +48,31 @@ struct BoardView: View {
             }
         }
         .aspectRatio(1, contentMode: .fit)
-        .clipShape(.rect(cornerRadius: 8))
+        .overlay {
+            GeometryReader { area in
+                if let badge, let spot = target {
+                    let cell = area.size.width / 8
+                    let size = cell * 0.46
+                    let x = min((spot.column + 1) * cell, area.size.width - size / 2)
+                    let y = max(spot.row * cell, size / 2)
+                    // Sits on the corner of the square, inside the board.
+                    BadgeView(label: badge)
+                        .frame(width: size, height: size)
+                        .position(x: x, y: y)
+                        .id("\(fen) \(badge)")
+                        .transition(.scale(scale: 0.2).combined(with: .opacity))
+                }
+            }
+            .allowsHitTesting(false)
+        }
+    }
+
+    /// Column and row of the square the last move ended on.
+    private var target: (column: CGFloat, row: CGFloat)? {
+        guard let end = played?.dropFirst(2).prefix(2), end.count == 2,
+              let file = "abcdefgh".firstIndex(of: end.first!), let rank = end.last?.wholeNumberValue else { return nil }
+        let column = "abcdefgh".distance(from: "abcdefgh".startIndex, to: file)
+        return flipped ? (CGFloat(7 - column), CGFloat(rank - 1)) : (CGFloat(column), CGFloat(8 - rank))
     }
 
     private func square(_ piece: Character?, name: String, light: Bool, moved: Bool) -> some View {

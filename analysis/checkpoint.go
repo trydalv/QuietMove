@@ -41,7 +41,7 @@ func (c *checkpoint) load(engine string, cfg Settings, positions []Position, com
 		if e.Terminal != "" || compare != nil && !compare[i] {
 			continue
 		}
-		if validateResult(e.Position, Line{Score: e.Score, Move: e.Best}, e.Comparison) != nil {
+		if validateResult(e.Position, Line{Score: e.Score, Move: e.Best, PV: e.PV}, e.Comparison) != nil {
 			return nil
 		}
 	}

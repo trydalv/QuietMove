@@ -124,3 +124,15 @@ func TestCancelDuringRest(t *testing.T) {
 		}
 	})
 }
+
+func TestBadgeArtwork(t *testing.T) {
+	badges, err := Badges()
+	if err != nil || len(badges) != 11 {
+		t.Fatalf("%d badges, %v", len(badges), err)
+	}
+	for _, b := range badges {
+		if b.Label == "" || len(b.Icon) == 0 || b.Fill == b.Text {
+			t.Errorf("unusable badge %q", b.Label)
+		}
+	}
+}

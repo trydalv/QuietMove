@@ -10,6 +10,9 @@ struct BoardPosition: Decodable {
     let fen: String
     let after: String
     let played: String?
+    var terminal: String?
+    /// Set only for a move inside a compared line.
+    var note: String?
 }
 
 struct Game: Decodable {
@@ -32,10 +35,46 @@ struct ReviewRequest: Encodable {
     let cacheDir: String
 }
 
+struct Tactic: Decodable {
+    let name: String
+    let detail: String
+}
+
 struct MoveReview: Decodable {
     let label: String
-    let recommended: String?
     let reason: String?
+    let tactic: Tactic?
+}
+
+struct Score: Decodable {
+    let unit: String
+    let value: Int
+
+    var text: String {
+        if unit == "mate" { return value == 0 ? "#" : (value < 0 ? "−M\(-value)" : "M\(value)") }
+        return String(format: "%+.2f", Double(value) / 100)
+    }
+}
+
+/// One move with the line the engine expects after it.
+struct Choice: Decodable {
+    let score: Score
+    let why: String
+    let steps: [BoardPosition]
+}
+
+/// A costly move next to the engine's pick, both from the same position.
+struct Alternative: Decodable {
+    let ply: Int
+    let before: Score
+    let played: Choice
+    let best: Choice
+}
+
+struct BadgeArt: Decodable {
+    let label: String
+    let fill: [Int]
+    let icon: Data
 }
 
 struct Evaluation: Decodable {
@@ -45,10 +84,7 @@ struct Evaluation: Decodable {
     let bestMove: String?
     let review: MoveReview?
 
-    var score: String {
-        if unit == "mate" { return value == 0 ? "#" : (value < 0 ? "−M\(-value)" : "M\(value)") }
-        return String(format: "%+.2f", Double(value) / 100)
-    }
+    var score: String { Score(unit: unit, value: value).text }
 }
 
 struct Report: Decodable {
@@ -57,12 +93,22 @@ struct Report: Decodable {
     let positions: [Evaluation]
 }
 
-struct PlayerStats: Decodable { let accuracy: Double? }
-struct Summary: Decodable { let white: PlayerStats; let black: PlayerStats }
+struct PlayerStats: Decodable {
+    let accuracy: Double?
+    let counts: [String: Int]
+}
+
+struct Summary: Decodable {
+    let white: PlayerStats
+    let black: PlayerStats
+    /// From -1 for Black to +1 for White, one value per position.
+    let advantage: [Double]
+}
 
 struct Review: Decodable {
     let report: ReportOrEmpty
     let summary: SummaryOrEmpty
+    let alternatives: [Alternative]?
     let cached: Bool
     let cancelled: Bool
     let cancelMS: Int
@@ -117,6 +163,8 @@ enum Core {
     }
 
     static func pieces() throws -> [String: Data] { try decode(QMPieces()) }
+
+    static func badges() throws -> [BadgeArt] { try decode(QMBadges()) }
 
     static func progress() -> ReviewProgress? { try? decode(QMProgress()) }
 

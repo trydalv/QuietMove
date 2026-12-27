@@ -66,6 +66,7 @@ jobs:
           xcrun simctl install "$device" build/xcode/Release-iphonesimulator/QuietMove.app
           xcrun simctl launch --console "$device" com.trydalv.quietmove.prototype -selftest 2>&1 | tee -a build/ci.log
           grep -q 'SELFTEST PASSED' build/ci.log
+          grep -q 'SELFTEST Review screen: OK' build/ci.log
       - name: Package for sideloading
         if: matrix.target == 'app'
         run: |
