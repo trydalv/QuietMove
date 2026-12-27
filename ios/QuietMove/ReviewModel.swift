@@ -86,7 +86,7 @@ final class ReviewModel {
     /// What to say about the board, including each step of a selected line.
     var explanation: String {
         if let line, let position {
-            return step == 0 ? line.why : (position.note ?? "\(position.after) continues the engine’s line.")
+            return step == 0 ? line.why : (position.note ?? "Continues the line.")
         }
         if let reason = review?.reason, !reason.isEmpty { return reason }
         return "The starting position. Swipe the board or tap a move to begin."

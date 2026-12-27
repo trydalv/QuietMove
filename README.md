@@ -49,6 +49,22 @@ These builds lack publisher signing and Apple notarization. Compare your downloa
 - [Save notes and share games](docs/guide.md#notes-variations-and-sharing)
 - [Use keyboard controls](docs/guide.md#keyboard-controls)
 
+## Why a move was costly
+
+*In development. Not part of v1.2.0-beta.2.*
+
+A grade says how much a move cost. Quiet Move also looks for the reason and states it in a sentence.
+
+| Move | Explanation |
+| --- | --- |
+| **5. dxc5**, Blunder | Drops the bishop. Black checks on a5 and takes it next. |
+| **5... a6**, Missed Win | Misses Qa5+, which attacks the king and bishop at once. |
+| **11. Bxb5+**, Only Move | The only move that keeps White winning. Taking with the queen lets Black back into the game. |
+
+A reason is given only when the board and the engine’s own line prove it. So far that covers mates, lost or missed material, and checks that win a loose piece. Other costly moves get a plain description of how the position changed. In a sample of seven games, 18 of 74 costly moves had a proven reason, so this is still early.
+
+Each reason is stored with the move and not only as text. The next goal is to show which mistakes you repeat across your games. See [how reasons work and how to add one](docs/development.md#reasons-for-costly-moves).
+
 ## Run from source
 
 With Go 1.26 or newer and your platform’s desktop runtime, run this from the repository root. On macOS and Linux, run `export CGO_ENABLED=0` first to use the same build settings as the release.

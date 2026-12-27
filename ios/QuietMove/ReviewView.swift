@@ -129,7 +129,12 @@ struct ReviewView: View {
                     if model.alternative == nil || model.step > 0 { MoveHeading(model: model, position: position) }
                     // Show everything if it fits. Otherwise invite a tap.
                     ViewThatFits(in: .vertical) {
-                        ExplanationText(model: model)
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(model.explanation).fixedSize(horizontal: false, vertical: true)
+                            if model.side == nil, model.review?.detail != nil {
+                                Text("Details").font(.caption.weight(.semibold)).foregroundStyle(Color.accentColor)
+                            }
+                        }
                         VStack(alignment: .leading, spacing: 2) {
                             Text(model.explanation).lineLimit(2)
                             Text("Tap to read more").font(.caption.weight(.semibold)).foregroundStyle(Color.accentColor)
@@ -283,6 +288,7 @@ struct MoveHeading: View {
     }
 }
 
+/// The short explanation with the tactic, scores and lines behind it.
 struct ExplanationText: View {
     let model: ReviewModel
 
@@ -291,6 +297,9 @@ struct ExplanationText: View {
             Text(model.explanation)
             if model.side == nil, let tactic = model.review?.tactic {
                 Text("\(Text(tactic.name).fontWeight(.semibold)). \(tactic.detail)")
+            }
+            if model.side == nil, let detail = model.review?.detail {
+                Text(detail).font(.footnote).foregroundStyle(.secondary)
             }
         }
         .fixedSize(horizontal: false, vertical: true)

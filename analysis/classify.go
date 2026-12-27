@@ -16,6 +16,8 @@ type Review struct {
 	Recommended string  `json:"recommendedSAN"`
 	Loss        float64 `json:"expectedPointsLost"`
 	Reason      string  `json:"reason,omitempty"`
+	Detail      string  `json:"detail,omitempty"`
+	Cause       *Cause  `json:"cause,omitempty"`
 	Tactic      *Tactic `json:"tactic,omitempty"`
 }
 

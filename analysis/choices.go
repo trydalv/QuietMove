@@ -1,6 +1,10 @@
 package analysis
 
-import "github.com/notnil/chess"
+import (
+	"fmt"
+
+	"github.com/notnil/chess"
+)
 
 // Step is one move of a line that can be replayed on the board.
 type Step struct {
@@ -30,17 +34,17 @@ func (r Report) Alternatives() []Alternative {
 	var out []Alternative
 	for i := 1; i < len(r.Positions); i++ {
 		n, ok := r.narrator(i)
-		if !ok || n.after.Move == n.before.Best || n.review.Loss < .05 || n.review.Label == "Forced" {
+		if !ok || !n.costly() {
 			continue
 		}
 		played, best := n.lines()
 		if len(played) == 0 || len(best) == 0 {
 			continue
 		}
-		wrong, _ := n.problem(played, best)
+		wrong, _ := n.cost(played, best)
 		out = append(out, Alternative{
 			Ply: i, Before: n.before.Score,
-			Played: Choice{n.after.Score, joined(wrong, n.change()), n.steps(played)},
+			Played: Choice{n.after.Score, wrong, n.steps(played)},
 			// The search before the move already scores its best line.
 			Best: Choice{n.before.Score, n.reason(best), n.steps(best)},
 		})
@@ -50,21 +54,25 @@ func (r Report) Alternatives() []Alternative {
 
 // reason explains the recommended move without comparing it.
 func (n narrator) reason(best []step) string {
-	text := sentence(best[0].san, describe(n.pos, best[0], n.taken))
 	if m := n.mate(n.before.Score); m > 0 {
-		return joined(text, n.review.Side+" can force mate from here.")
+		return fmt.Sprintf("Forces mate in %d.", m)
 	}
-	if gain, end := exchange(n.pos, best); end > 0 && gain.net > 0 {
-		text = joined(text, n.review.Side+" wins "+gain.what+" by "+numbered(best[end:end+1])+".")
+	fact := sentence(describe(n.pos, best[0], n.taken))
+	if gain, end := exchange(n.pos, best); end >= 0 && gain.net > 0 {
+		if end == 0 {
+			return fact
+		}
+		return joined(fact, "Wins "+gain.what+".")
 	}
-	if text == "" {
-		text = best[0].san + " is the engine’s first choice."
+	side, other := n.review.Side, opponent(n.review.Side)
+	keeps := map[int]string{
+		winning: "Keeps " + side + " winning.", muchBetter: "Keeps the advantage.", bitBetter: "Keeps a small edge.",
+		equal: "Keeps the balance.", bitWorse: "Holds " + other + " to a small edge.",
+	}[n.standing(n.before.Score)]
+	if keeps == "" {
+		keeps = "Limits the damage."
 	}
-	standing := n.standing(n.before.Score)
-	if standing == "about equal" {
-		return joined(text, "It keeps the position about equal ("+displayScore(n.before.Score)+").")
-	}
-	return joined(text, n.review.Side+" stays "+standing+" ("+displayScore(n.before.Score)+").")
+	return joined(fact, keeps)
 }
 
 // steps keeps enough of a line to show its last capture and one reply.
@@ -83,7 +91,7 @@ func (n narrator) steps(line []step) []Step {
 		case chess.Stalemate:
 			p.Terminal = "stalemate"
 		}
-		out = append(out, Step{p, sentence(s.san, describe(pos, s, taken))})
+		out = append(out, Step{p, sentence(describe(pos, s, taken))})
 		pos, taken = s.next, ""
 		if s.capture() {
 			taken = s.move.S2().String()

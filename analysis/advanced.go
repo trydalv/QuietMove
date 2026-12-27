@@ -124,16 +124,6 @@ func refine(before Evaluation, after *Evaluation, verified Evaluation) {
 		(pair.Second.Unit != "mate" || pair.First.Value*pair.First.Value < pair.Second.Value*pair.Second.Value)
 	if (mating || gap >= 200 && second < 1700) && sacrifice(before, *after) {
 		review.Label = "Brilliant"
-		review.Reason = "The engine confirms a sound piece sacrifice against its best reply."
-		if start, err := chess.FEN(after.FEN); err == nil {
-			pos := chess.NewGame(start).Position()
-			for _, reply := range pos.ValidMoves() {
-				if reply.String() == after.Best {
-					review.Reason = fmt.Sprintf("%s offers the %s. The engine still favors this move after %s accepts the sacrifice.", review.Side, pieceAt(pos.Board(), reply.S2()), chess.AlgebraicNotation{}.Encode(pos, reply))
-					break
-				}
-			}
-		}
 		return
 	}
 	if gap >= 600 && (second <= 400 || first >= 1800 && second <= 1200) {

@@ -27,6 +27,7 @@ const (
 	dropsBishop = "r1bqk1nr/pp1pppbp/2n3p1/1Bp5/3PP3/5N2/PPP2PPP/RNBQK2R w KQkq - 1 5"
 )
 
+// Costly moves are covered by testdata/causes.json.
 func TestNarration(t *testing.T) {
 	for _, tt := range []struct {
 		name, fen, move string
@@ -37,21 +38,9 @@ func TestNarration(t *testing.T) {
 		loss            float64
 		want, never     []string
 	}{
-		{"material", dropsBishop, "d4c5", 41, "c2c3 c5d4 c3d4 g8f6 b1c3 e8g8 e1g1", -292, "d8a5 c1d2 a5b5 b1c3 b5c5 c3d5 c5d6", .5,
-			[]string{"This loses a bishop after 5... Qa5+ 6. Bd2 Qxb5 7. Nc3 Qxc5.", "White goes from slightly better to clearly worse (+0.41 to -2.92)", "The engine prefers 5. c3 cxd4 6. cxd4."}, nil},
-		// The line stops right after a capture, so it proves nothing.
-		{"unsettled", dropsBishop, "d4c5", 41, "c2c3 c5d4 c3d4 g8f6 b1c3 e8g8 e1g1", -292, "d8a5 c1d2 a5b5", .5,
-			[]string{"Black’s best reply is Qa5+, which gives check and attacks the bishop on b5."}, []string{"loses"}},
-		// A new exchange at the end does not hide a piece lost earlier.
-		{"later exchange", dropsBishop, "d4c5", 41, "c2c3 d8a5 b5c6", -292, "d8a5 c1d2 a5b5 b1c3 b5a6 a1b1 g7c3 d2c3", .5,
-			[]string{"This loses a bishop for a pawn after 5... Qa5+ 6. Bd2 Qxb5."}, nil},
-		{"score disagrees", dropsBishop, "d4c5", 41, "c2c3 d8a5 b5c6", 20, "d8a5 c1d2 a5b5 b1c3 b5a6 a1b1 g8f6", .06,
-			nil, []string{"loses"}},
-		// Reviews saved before lines were recorded still get an explanation.
-		{"old cache", dropsBishop, "d4c5", 41, "c2c3", -292, "d8a5", .5, []string{"Qa5+", "c3 was better."}, []string{"loses", "expects"}},
-		{"develops", start, "g1f3", 30, "g1f3 d7d5", 30, "d7d5", 0, []string{"Nf3 develops the knight.", "White is slightly better (+0.30)."}, []string{"better was", "prefers"}},
-		{"no fact", start, "a2a3", 30, "a2a3 d7d5", 0, "d7d5", 0, []string{"a3 is the engine’s first choice. The position is about equal"}, nil},
-		{"illegal line", start, "g1f3", 30, "g1f3", 30, "e2e4 nonsense", 0, []string{"Nf3 develops the knight."}, nil},
+		{"develops", start, "g1f3", 30, "g1f3 d7d5", 30, "d7d5", 0, []string{"Develops the knight."}, []string{"Nf3", "stronger", "0.30"}},
+		{"no fact", start, "a2a3", 30, "a2a3 d7d5", 0, "d7d5", 0, []string{"The position is balanced."}, nil},
+		{"illegal line", start, "g1f3", 30, "g1f3", 30, "e2e4 nonsense", 0, []string{"Develops the knight."}, nil},
 	} {
 		_, got := explained(t, tt.fen, tt.move, tt.was, tt.best, tt.now, tt.reply, tt.loss)
 		for _, w := range tt.want {
@@ -67,19 +56,34 @@ func TestNarration(t *testing.T) {
 	}
 }
 
-func TestNarrationMates(t *testing.T) {
-	// White can mate on the back rank. Any king move lets it slip.
-	fen := "6k1/5ppp/8/8/8/8/5PPP/3R2K1 w - - 0 1"
-	r, _ := explained(t, fen, "g1f1", 0, "d1d8", 500, "g7g6", .2)
-	r.Positions[0].Score = Score{Unit: "mate", Value: 1}
+// An only move is explained by what the next best one gives up.
+func TestNarrationContrast(t *testing.T) {
+	r, _ := explained(t, "rn2kb1r/p3qppp/5n2/1p2p1B1/2B1P3/1Q6/PPP2PPP/R3K2R w KQkq - 0 11", "c4b5", 578, "c4b5", 578, "b8d7", 0)
+	r.Positions[0].Comparison = &Comparison{First: Line{Move: "c4b5", Score: Score{Unit: "cp", Value: 578}}, Second: Line{Move: "b3b5", Score: Score{Unit: "cp", Value: 47}}}
+	r.Positions[1].Review.Label = "Only Move"
 	narrate(&r)
-	if got := r.Positions[1].Review.Reason; !strings.Contains(got, "lets a forced mate slip. Rd8# mates in 1.") {
+	got := r.Positions[1].Review
+	if got.Reason != "The only move that keeps White winning. Taking with the queen lets Black back into the game." {
+		t.Error(got.Reason)
+	}
+	if !strings.Contains(got.Detail, "Next best: Qxb5+, +0.47.") {
+		t.Error(got.Detail)
+	}
+}
+
+func TestNarrationSacrifice(t *testing.T) {
+	// The engine declines the knight, but the game went 10... cxb5 11. Bxb5+.
+	r, _ := explained(t, "rn2kb1r/p3qppp/2p2n2/1p2p1B1/2B1P3/1QN5/PPP2PPP/R3K2R w KQkq - 0 10", "c3b5", 306, "c3b5", 306, "e7b4", 0)
+	for _, m := range []string{"c6b5", "c4b5", "b8d7", "e1c1"} {
+		r.Positions = append(r.Positions, Evaluation{Position: Position{Move: m}})
+	}
+	narrate(&r)
+	if got := r.Positions[1].Review.Reason; got != "Sacrifices a knight for two pawns." {
 		t.Error(got)
 	}
-	r.Positions[0].Score = Score{Unit: "cp", Value: 0}
-	r.Positions[1].Score = Score{Unit: "mate", Value: -3}
+	r.Positions = r.Positions[:3]
 	narrate(&r)
-	if got := r.Positions[1].Review.Reason; !strings.Contains(got, "allows a forced mate in 3, starting with 1... g6.") {
+	if got := r.Positions[1].Review.Reason; got != "Takes the pawn." {
 		t.Error(got)
 	}
 }
@@ -91,13 +95,13 @@ func TestAlternatives(t *testing.T) {
 		t.Fatalf("%+v", all)
 	}
 	played, best := all[0].Played, all[0].Best
-	if len(played.Steps) != 7 || played.Steps[0].Label != "5. dxc5" || played.Steps[3].Label != "6... Qxb5" || played.Steps[3].Note != "Qxb5 takes the bishop on b5 and attacks the pawn on b2." {
+	if len(played.Steps) != 7 || played.Steps[0].Label != "5. dxc5" || played.Steps[3].Label != "6... Qxb5" || played.Steps[3].Note != "Takes the bishop and attacks b2." {
 		t.Errorf("played line: %+v", played.Steps)
 	}
 	if len(best.Steps) != 5 || best.Steps[0].Move != "c2c3" || !strings.HasPrefix(best.Steps[0].FEN, "r1bqk1nr/pp1pppbp/2n3p1/1Bp5/3PP3/2P2N2/") {
 		t.Errorf("recommended line: %+v", best.Steps)
 	}
-	if !strings.Contains(played.Why, "loses a bishop") || !strings.Contains(best.Why, "stays slightly better") {
+	if !strings.Contains(played.Why, "Drops the bishop") || !strings.Contains(best.Why, "Keeps a small edge") {
 		t.Errorf("%q / %q", played.Why, best.Why)
 	}
 	r.Positions[1].Review.Loss = .01

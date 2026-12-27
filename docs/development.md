@@ -44,6 +44,30 @@ Live analysis and GIF encoding have separate capacity. A review allows three min
 
 For the optional Stockfish integration test on Windows, set `$env:STOCKFISH_TEST=(Resolve-Path engines/stockfish-18.exe).Path` before running `go test -tags purego ./...`.
 
+## Reasons for costly moves
+
+[cause.go](../analysis/cause.go) decides why a move was costly. [narrate.go](../analysis/narrate.go) words it. Keep the two apart, so that the same reason can be counted, translated or turned into a hint.
+
+A `Cause` is saved as `cause` in each review. It holds a `kind`, and where known the pattern (`theme`), the decisive move, the piece, its square and the material. Moves without a proven reason have no `cause`. Reviews saved in the desktop library before this was added lack it until the game is analyzed again.
+
+| Kind | Meaning |
+| --- | --- |
+| `allowed-mate`, `missed-mate` | A forced mate against or for the player |
+| `lost-to-check`, `missed-check` | A check that also wins a loose piece |
+| `lost-material`, `missed-material` | Material that the engine’s line wins and keeps |
+| `won-less`, `recaptured-less` | The move wins something, but another wins more |
+
+To add a reason:
+
+1. Write a rule that returns a `Cause` only when the board, the line and the score prove it. When in doubt return nil.
+2. Place it in `rules`, which run in order of importance. The first match is used.
+3. Add its wording to `Cause.text`. One point, neutral voice, no scores and nothing that the board or badge already shows.
+4. Add positions to [causes.json](../analysis/testdata/causes.json), with at least one where it applies (`kind`) and one that looks similar but must stay silent (`never`). List the kind in `TestCauses`, which fails without both.
+
+Never change the meaning of an existing kind, since saved reviews use it. When someone reports a wrong or weak explanation, add that position to the examples before fixing it.
+
+`Review.Reason` is the short text. `Review.Detail` holds scores and lines for the phone’s detail panel. Neither affects grades, so wording changes do not need a new `gradingVersion`.
+
 ## CLI quick start
 
 From the project root with Go 1.26 or newer, run the included Opera Game.

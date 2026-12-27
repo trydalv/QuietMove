@@ -43,6 +43,7 @@ struct Tactic: Decodable {
 struct MoveReview: Decodable {
     let label: String
     let reason: String?
+    let detail: String?
     let tactic: Tactic?
 }
 
