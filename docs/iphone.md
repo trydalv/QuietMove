@@ -30,9 +30,29 @@ The shared [engine contract](../analysis/backend.go) accepts a review session an
 
 **Exit** — The same reviewer accepts a desktop UCI session and an in-process test implementation without filesystem or subprocess assumptions in the grading code.
 
-### IP-03 · Prove feasibility on iPhone — blocked on macOS
+### IP-03 · Prove feasibility on iPhone — in progress
 
-A physical iPhone is available. Record its model and iOS version before measuring. Building and signing still need macOS with Xcode.
+The [prototype](../ios/README.md) builds on a GitHub macOS runner and installs from Windows with a free Apple Account. Its checks passed in the simulator and on a phone.
+
+Measured on 2026-12-27 on one iPhone 17 Pro Max (`iPhone18,2`) with iOS 26.6.2, Low Power Mode off, Caissa 2.0 NEON, one thread and 32 MiB hash. The sample game has 34 positions.
+
+| Check | Result | Target |
+| --- | --- | --- |
+| Launch to first screen | 0.24 s | under 2 s |
+| Review at 150 ms per position | 10.5 s, median depth 15 | |
+| Review at 50,000 nodes per position | 2.3 and 2.7 s, median depth 12 | |
+| Same first choice, fixed-node run repeated | 34/34 | |
+| Same first choice, timed and fixed-node | 24/34 | |
+| Slowest of 5 cancellations | under 1 ms | under 500 ms |
+| Peak memory, short checks | 140 MB | under 250 MB |
+| 56 reviews over 10 minutes | peak memory rose from 142 to 151 MB, heat went from nominal to fair in round 30, battery 95% to 90% | |
+| Download, unsigned package | 44 MB | under 120 MB |
+
+Timed reviews take the same time on any phone, so their steady duration does not rule out throttling. The search depth also stayed at 15 to 16. Launch was measured once per run and may not have been cold. This is a recent high-end phone and says nothing about the smallest supported device. App switching and an older phone are still untested.
+
+In airplane mode the same checks passed on the same phone, and a finished review reopened from the cache. A second 10-minute run started warm, at fair heat. It completed 57 reviews, reached **serious** heat in round 48 and used 90% to 85% battery. Median depth stayed at 15 to 16. Reducing work under thermal pressure, planned in IP-04, is therefore required before release.
+
+To check the memory rise, the same engine and Go code ran 121 short reviews on Linux x86-64. Process memory grew until about round 60, then stayed at 79 MB through round 120, and the live Go heap stayed under 0.4 MB. That points away from the shared code. On the phone, peak memory rose again in the second run, from 143 to 159 MB, without clearly levelling off. The cause is unknown. Profile the app with Instruments on a Mac.
 
 Preflight passed on Windows with Go 1.27.5 using `GOOS=ios GOARCH=arm64 CGO_ENABLED=0 go build ./analysis ./replay`. This compiles library packages only. It does not link Swift, embed a native chess engine, sign an app or run on hardware.
 

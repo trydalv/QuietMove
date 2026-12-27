@@ -11,6 +11,7 @@ struct ReviewView: View {
                 let position = game.positions[model.ply]
                 player(game.info.black, accuracy: model.summary?.black.accuracy)
                 BoardView(fen: position.fen, played: position.played, flipped: model.flipped)
+                    .layoutPriority(1) // The move list takes what is left.
                 player(game.info.white, accuracy: model.summary?.white.accuracy)
                 navigation(last: game.positions.count - 1)
                 caption(position)
@@ -38,7 +39,10 @@ struct ReviewView: View {
         HStack {
             Text(name.isEmpty ? "Unknown player" : name).font(.headline).lineLimit(1)
             Spacer()
-            if let accuracy { Text(String(format: "%.1f", accuracy)).monospacedDigit().accessibilityLabel("Accuracy \(accuracy)") }
+            if let accuracy {
+                Text("Accuracy").font(.caption).foregroundStyle(.secondary)
+                Text(String(format: "%.1f", accuracy)).monospacedDigit()
+            }
         }
     }
 
@@ -92,6 +96,7 @@ struct ReviewView: View {
             }
             .onChange(of: model.ply) { proxy.scrollTo(model.ply) }
         }
+        .frame(minHeight: 88)
     }
 
     @ViewBuilder private var status: some View {
@@ -105,7 +110,7 @@ struct ReviewView: View {
                     guard let text = strings.first else { return }
                     Task { @MainActor in model.open(text) }
                 }
-                Button { Task { await model.review() } } label: { Text("Review game").frame(maxWidth: .infinity) }
+                Button { Task { await model.review() } } label: { Text("Review game").fontWeight(.semibold).foregroundStyle(Color.paper).frame(maxWidth: .infinity) }
                     .buttonStyle(.borderedProminent)
                     .disabled(model.game == nil)
             }
