@@ -18,8 +18,14 @@ func (w *workspace) checkPackage(engine bool) error {
 	if engine {
 		w.start(false)
 		until := time.Now().Add(15 * time.Second)
-		for w.engineLabel() != "Stockfish ready" {
-			if w.engineLabel() == "Stockfish offline" || time.Now().After(until) {
+		for {
+			w.mu.Lock()
+			state := w.status.State
+			w.mu.Unlock()
+			if state == "ready" {
+				break
+			}
+			if state == "offline" || time.Now().After(until) {
 				return fmt.Errorf("engine check failed")
 			}
 			time.Sleep(50 * time.Millisecond)

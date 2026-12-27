@@ -22,7 +22,7 @@ func (a Analyzer) Deeper() *Analyzer { a.cfg.Millis = 1000; return &a }
 
 // Continuations searches just the displayed position, separate from the
 // recorded game's grades and disk cache.
-func (a *Analyzer) Continuations(ctx context.Context, g *chess.Game) ([]Continuation, error) {
+func (a *uciEngine) Continuations(ctx context.Context, cfg Settings, g *chess.Game) ([]Continuation, error) {
 	if g.Outcome() != chess.NoOutcome {
 		return nil, nil
 	}
@@ -35,10 +35,9 @@ func (a *Analyzer) Continuations(ctx context.Context, g *chess.Game) ([]Continua
 		}
 		command.WriteString(" " + m.String())
 	}
-	fmt.Fprintf(&command, "\ngo movetime %d", a.cfg.Millis*2)
 	pos := g.Position()
 	var latest, iteration []Continuation
-	err := a.variationSearch(ctx, command.String(), func(f []string) {
+	err := a.variationSearch(ctx, cfg, command.String(), func(f []string) {
 		if len(f) < 2 || f[0] != "info" {
 			return
 		}
@@ -67,7 +66,7 @@ func (a *Analyzer) Continuations(ctx context.Context, g *chess.Game) ([]Continua
 		return nil, err
 	}
 	if len(latest) == 0 {
-		return nil, fmt.Errorf("Stockfish did not return a complete line")
+		return nil, fmt.Errorf("engine did not return a complete line")
 	}
 	for i, line := range latest {
 		p := pos

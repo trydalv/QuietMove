@@ -6,7 +6,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"log"
 	"os"
 	"path/filepath"
@@ -23,11 +22,11 @@ func DefaultEnginePath() string {
 func Balanced() Settings { return Settings{Threads: 2, HashMB: 64, Millis: 200} }
 
 type Analyzer struct {
-	worker            *variationWorker
-	path, dir, digest string
-	cfg               Settings
-	cacheOnly         bool
-	progress          func(Progress)
+	engine      Engine
+	dir, digest string
+	cfg         Settings
+	cacheOnly   bool
+	progress    func(Progress)
 }
 
 // WithProgress scopes notifications to this copy of the analyzer. Cached
@@ -50,16 +49,11 @@ func (a Analyzer) Lookup(ctx context.Context, positions []Position) (Report, boo
 }
 
 func New(path, dir string, cfg Settings) (*Analyzer, error) {
-	file, err := os.Open(path)
+	engine, err := NewUCI(path)
 	if err != nil {
 		return nil, err
 	}
-	defer file.Close()
-	h := sha256.New()
-	if _, err = io.Copy(h, file); err != nil {
-		return nil, err
-	}
-	return &Analyzer{worker: &variationWorker{}, path: path, dir: dir, digest: fmt.Sprintf("%x", h.Sum(nil)), cfg: cfg}, nil
+	return NewWithEngine(engine, dir, cfg)
 }
 
 // The cache key deliberately excludes visual options and PGN annotations.
@@ -72,30 +66,45 @@ func (a *Analyzer) cached(ctx context.Context, positions []Position, compare []b
 	if len(positions) == 0 {
 		return r, false, fmt.Errorf("missing positions")
 	}
-	// The directory version covers both single-PV and comparison reports.
-	key, _ := json.Marshal([]any{"v2", a.digest, a.cfg, positions})
-	dir := filepath.Join(a.dir, fmt.Sprintf("%x", sha256.Sum256(key)))
-	path := filepath.Join(dir, "analysis.json")
 	cfg := a.cfg
 	if compare != nil {
 		cfg.Millis *= 3
-		mask, _ := json.Marshal(compare)
-		path = filepath.Join(dir, fmt.Sprintf("comparisons-v1-%x.json", sha256.Sum256(mask)))
 	}
-	if data, err := os.ReadFile(path); err == nil && json.Unmarshal(data, &r) == nil && len(r.Positions) == len(positions) && r.Settings == cfg {
-		return r, true, nil
+	var dir, path string
+	resume := &checkpoint{}
+	if a.dir != "" {
+		// The directory version covers both single-PV and comparison reports.
+		key, _ := json.Marshal([]any{"v2", a.digest, a.cfg, positions})
+		dir = filepath.Join(a.dir, fmt.Sprintf("%x", sha256.Sum256(key)))
+		path = filepath.Join(dir, "analysis.json")
+		if compare != nil {
+			mask, _ := json.Marshal(compare)
+			path = filepath.Join(dir, fmt.Sprintf("comparisons-v1-%x.json", sha256.Sum256(mask)))
+		}
+		if data, err := os.ReadFile(path); err == nil && json.Unmarshal(data, &r) == nil && len(r.Positions) == len(positions) && r.Settings == cfg {
+			r.EngineFingerprint = a.digest
+			return r, true, nil
+		}
+		resume = newCheckpoint(dir, path, a.digest)
 	}
 	if a.cacheOnly {
 		return Report{}, false, errCacheMiss
 	}
-	r, err := evaluate(ctx, a.path, cfg, positions, compare, a.progress)
+	r, err := evaluate(ctx, a.engine, cfg, positions, compare, a.progress, resume)
 	if err != nil {
 		return Report{}, false, err
 	}
+	r.EngineFingerprint = a.digest
+	if a.dir == "" {
+		return r, false, nil
+	}
 	if err = writeReport(dir, path, r); err != nil {
 		log.Printf("Review ready but cache write failed: %v", err)
-	} else if _, err = TrimCache(a.dir, MaxCacheBytes); err != nil {
-		log.Printf("Cache cleanup failed: %v", err)
+	} else {
+		resume.remove()
+		if _, err = TrimCache(a.dir, MaxCacheBytes); err != nil {
+			log.Printf("Cache cleanup failed: %v", err)
+		}
 	}
 	return r, false, nil
 }

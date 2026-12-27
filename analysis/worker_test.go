@@ -22,8 +22,9 @@ func TestWorkerRecovery(t *testing.T) {
 	if _, err = a.Probe(ctx); err != nil {
 		t.Fatal(err)
 	}
+	worker := &a.engine.(*uciEngine).worker
 	defer func() {
-		if u := a.worker.take(); u != nil {
+		if u := worker.take(); u != nil {
 			u.close()
 		}
 	}()
@@ -35,7 +36,7 @@ func TestWorkerRecovery(t *testing.T) {
 			t.Fatal(err, lines)
 		}
 		t.Logf("search %d: %v", i, time.Since(start))
-		u := a.worker.take()
+		u := worker.take()
 		if u == nil {
 			t.Fatal("no worker")
 		}
@@ -52,7 +53,7 @@ func TestWorkerRecovery(t *testing.T) {
 		if i == 2 && first == u {
 			t.Fatal("did not replace crashed worker")
 		}
-		a.worker.put(u)
+		worker.put(u)
 	}
 	short, end := context.WithTimeout(ctx, 30*time.Millisecond)
 	defer end()

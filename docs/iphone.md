@@ -1,0 +1,112 @@
+# Quiet Move for iPhone
+
+Start with iPhone in portrait, provisionally targeting iOS 18. Keep SwiftUI responsible for touch, display, storage and system sharing. Share the chess logic with desktop where measurements support it. Keep the desktop app usable at each step. A Windows benchmark can qualify an engine for a phone experiment. Only a physical iPhone can qualify it for release.
+
+## Product constraints
+
+- The first launch after installation and every core workflow must work in airplane mode. Bundle the engine, model, book, art and fonts. No login, service backend, embedded browser, listening socket, profile lookup, broadcast, runtime download, tracking or advertising.
+- Restrict imports to explicit paste and user-selected files. Treat PGN, FEN, comments, filenames and backups as untrusted. Bound input, nesting, moves, decompression, work and memory. Fail without replacing the open game.
+- Keep games and study data in protected local storage. Separate saved work from disposable caches. Explain device backups, deliberate exports and deletion. Never promise absolute security or that OS services cannot transfer data.
+- Measure the smallest supported device and a recent device. Starting targets are a cold launch under 2 s, cached review under 300 ms, cancellation under 500 ms, smooth 60 fps navigation, under 250 MiB peak memory during analysis or export and an App Store download under 120 MB. Record measurements and revisit limits before committing to a support floor.
+
+## Work in order
+
+### IP-01 · Compare desktop engines — complete
+
+Evidence and rerun instructions are in the [engine comparison](engine-benchmark.md).
+
+- [x] Compare Caissa with Stockfish 18 using the same games and requested settings. Check move choices, scores, mating lines, practice flags and advanced grades. Record overhead, wall time and memory separately.
+- [x] Investigate missing output and consequential disagreements. Add regression tests for protocol differences. Document the corpus, engine checksums, rerun procedure, limits and recommendation.
+
+**Exit** — Decide whether to prototype the candidate. Keep Stockfish as the desktop default. Agreement measures compatibility, not chess strength or ground truth.
+
+### IP-02 · Separate search from grading — complete
+
+The shared [engine contract](../analysis/backend.go) accepts a review session and a variation search. The [desktop adapter](../analysis/uci.go) remains the only production implementation. An empty cache directory gives the host responsibility for storage. Engine fingerprints cover the entire executable for these builds, including the bundled neural network. A future adapter with a separate model must include that model in its fingerprint.
+
+- [x] Separate engine sessions from chess rules, scoring, progress and grading. Support history, cancellation, a completed score with a legal line, two-line comparisons and three-line exploration.
+- [x] Track engine, build, evaluation network, search settings and grading version. Keep incompatible caches separate. Remove fixed engine names from explanations. Decline unsupported features clearly.
+- [x] Use fake sessions for deterministic tests. Replay both engines against IP-01 and validate mate signs, side to move, forced replies, promotion, repetition and interrupted searches.
+
+**Exit** — The same reviewer accepts a desktop UCI session and an in-process test implementation without filesystem or subprocess assumptions in the grading code.
+
+### IP-03 · Prove feasibility on iPhone — blocked on macOS
+
+A physical iPhone is available. Record its model and iOS version before measuring. Building and signing still need macOS with Xcode.
+
+Preflight passed on Windows with Go 1.27.5 using `GOOS=ios GOARCH=arm64 CGO_ENABLED=0 go build ./analysis ./replay`. This compiles library packages only. It does not link Swift, embed a native chess engine, sign an app or run on hardware.
+
+- [ ] On macOS with Xcode, build a small SwiftUI target and a minimal Go library for simulator and device. Validate a PGN, display a board and pass a result through the bridge.
+- [ ] Audit the exact embedded engine, model, transitive dependencies and notices against Quiet Move's retained rights and App Store terms before distribution. Use a pinned local model with no runtime fetch.
+- [ ] Build a native ARM64 engine and run one position, a complete game and cancellation on hardware. Check memory, energy, temperature, cold launch, size and app switching. Compare timed and fixed-node searches.
+
+**Exit** — Record an explicit go/no-go on engine, bindings and device floor. If blocked, preserve imported desktop review playback and continue independent shared work. Never replace local analysis with a server.
+
+### IP-04 · Resume interrupted reviews — in progress
+
+The shared [checkpoint](../analysis/checkpoint.go) stores each finished position. Tests interrupt every search in both passes and compare the resumed report with an uninterrupted deterministic run. Interrupted and resumed reviews were also checked on Windows with Stockfish 18 and Caissa 2.0. A real engine restarts with an empty hash table, so its later scores can differ slightly from an uninterrupted run. An analyzer without a cache directory cannot resume.
+
+- [x] Save complete position results atomically, including pass, history, engine identity and settings. Resume only matching searches.
+- [ ] Preserve draft, selected move and finished work after interruption.
+- [ ] Cancel obsolete searches, ignore stale results and retain the last evaluation during navigation. Reduce work under Low Power Mode and thermal pressure. Stop on suspension and memory pressure.
+
+**Exit** — Interrupt both passes, restart, finish and compare against an uninterrupted deterministic run. No stale scores, busy idle engine or partial report marked complete.
+
+### IP-11 · Estimate performance rating — after IP-04
+
+Show roughly what rating each player performed at in one game. This is shared work for desktop and iPhone. It takes the next free number so existing references stay valid.
+
+- [ ] Choose calibration games with known ratings, time controls and a license that permits this use. Keep a separate set of games for validation. Collection and fitting are developer tools, never part of the app.
+- [ ] Fit a small deterministic model from raw engine evaluations, such as expected points lost, position difficulty and time control. Do not use labels adjusted for a player's rating, which would be circular. Calibrate each engine and search setting separately, or decline to estimate.
+- [ ] Return a range, a confidence level and a reason when evidence is too thin, such as few decisions outside the opening book, mostly forced moves or a custom starting position. Version the model and store it with the estimate.
+- [ ] Show the range per player in the game summary. Label it an estimate from one game, distinct from an official, Chess.com or Lichess rating. Never overwrite the PGN rating.
+
+**Exit** — On the validation games, report the typical error by rating band and time control, how often the true rating falls inside the range, and whether the estimate beats always guessing the average. Do not ship it if it fails that comparison.
+
+### IP-05 · Portable libraries
+
+- [ ] Specify a versioned file format with original PGNs, multiple attributed reports per game, notes, saved lines, bookmarks and practice schedules. Import desktop v1 JSON and preserve readable annotated PGNs.
+- [ ] Preview merges, deduplicate safely and roll back failed imports. Keep settings optional. Provide export, restore, storage usage and deletion controls.
+
+**Exit** — Round-trip a complete library without losing study material. A phone can display a saved desktop review even if its original engine is unavailable.
+
+### IP-06 · Bound GIF memory
+
+- [ ] Encode frames incrementally into a temporary file. Check dimensions and work before starting. Release intermediate images and clean up on cancellation or disk errors.
+- [ ] Retain timing, selected ranges, player strips, flip, smooth moves, overlays, naming and preview. Compare short and long clips, decoded frames, delays and peak memory.
+
+**Exit** — Desktop exports remain visually consistent and peak frame memory stops growing proportionally to the game length. Verify device limits again in IP-08.
+
+### IP-07 · Native board and library
+
+- [ ] Build Review, Library and Practice navigation with the existing dark green identity. Offer Paste PGN, Files, a sample game and resume. Allow immediate replay without engine startup.
+- [ ] Implement the fixed board, player strips, sticky annotations, accessible move history, flip, tap and drag, promotions, angular knight arrows and reduced motion. Support VoiceOver, large text and a small phone.
+- [ ] Store protected local games, favorites, notes and state. Add search and import/export using IP-05.
+
+**Exit** — Import, browse, save, close and resume offline using touch or assistive technology without running a search.
+
+### IP-08 · Review, training and sharing
+
+- [ ] Integrate progress, pause, grades, graph, summary, critical moments, comparisons, local openings, explorations and deeper searches. Require stronger evidence for exceptional grades.
+- [ ] Port both interactive practice choices, solution rewind, alternatives, hints, due positions and saved lines. Explain tactics only when supported by verified continuations.
+- [ ] Preview and share a game or critical clip with a hide-names option covering images and filenames. Add explicit share-in for PGN text/files only after reviewing that extra entry point.
+
+**Exit** — Complete a review, practice an error and share a clip in airplane mode. Verify cancellation, low storage, interruptions and simultaneous UI activity on hardware.
+
+### IP-09 · Privacy and release verification
+
+- [ ] Fuzz parsers, test corrupted backups, audit dependency licenses, permissions, lock-screen snapshots, log redaction and temporary data. Verify zero app-initiated connections and listeners while online, plus full operation offline.
+- [ ] Record device/OS matrix, startup, frame rate, cache, memory, low power and repeated-game energy results. Confirm desktop regression suite and library compatibility.
+- [ ] Prepare privacy policy, manifest, App Store disclosures, accessibility review, screenshots and support information. Distinguish Apple diagnostics and user-directed exports from app data collection.
+
+**Exit** — Review the release checklist with evidence and any unresolved risks before TestFlight.
+
+### IP-10 · TestFlight and distribution
+
+- [ ] Provision signing, distribute a small internal beta, then test externally. Verify updates preserve user data. Retest the oldest supported device, resolve blockers and prepare App Store submission.
+
+**Exit** — Ship only after the on-device and privacy requirements pass. Track iPhone releases independently from desktop.
+
+## Later improvements
+
+Consider position editing, game-phase accuracy, personal weaknesses, collections, multi-game imports and MP4 after the core workflow is stable. iPad, Android and online services are outside this plan.

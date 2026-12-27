@@ -17,3 +17,9 @@ Stockfish runs as a separate UCI process. The application downloads the
 official engine separately on supported platforms or uses a local installation.
 Stockfish is licensed under GPL version 3. Source and license for version 18
 are available at https://github.com/official-stockfish/Stockfish/tree/sf_18.
+
+The developer-only engine benchmark includes main lines extracted from the
+PGN fixtures in github.com/notnil/chess v1.10.0. See the
+[fixture license](cmd/enginebench/testdata/LICENSE-notnil). The benchmark
+uses a separately obtained local engine. Neither Caissa nor its network is
+distributed in Quiet Move releases.

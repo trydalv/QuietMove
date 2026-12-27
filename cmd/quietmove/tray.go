@@ -20,11 +20,11 @@ func (w *workspace) engineLabel() string {
 	defer w.mu.Unlock()
 	switch w.status.State {
 	case "ready":
-		return "Stockfish ready"
+		return w.status.Message + " ready"
 	case "working":
-		return "Setting up Stockfish…"
+		return "Setting up engine…"
 	default:
-		return "Stockfish offline"
+		return "Engine offline"
 	}
 }
 

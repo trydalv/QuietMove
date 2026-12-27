@@ -106,7 +106,7 @@ function setupPractice(positions,button,enter,exit,clear,replayChoice,resetChoic
   }
   const reply=positions[queue[step]+1]?.review?.recommendedSAN||game.bestMove
   const problem=game.review.tactic?.detail||game.review.reason||
-   (reply?'Stockfish recommends '+reply+' for '+opponent+'.':'')
+   (reply?'The engine recommends '+reply+' for '+opponent+'.':'')
   card('Played · '+game.after,game,problem,reply&&!problem.includes(reply)?'Engine reply · '+reply:'',true)
   const pick=p.played===before().bestMove
   let why='Checking the continuation…'
@@ -126,10 +126,10 @@ function setupPractice(positions,button,enter,exit,clear,replayChoice,resetChoic
    }
    if(tactic)why=tactic.detail
    else if(best.unit==='mate')why=(best.value*sign>0?side:opponent)+' has a forced mate in '+Math.abs(best.value)+'.'
-   else if(game.unit==='mate'&&game.value*sign<0)why='Stockfish no longer sees a forced mate for '+opponent+'.'
-   else if(reply&&!p.legal.includes(game.bestMove))why=opponent+' can no longer play '+reply+' from the same square. Stockfish now suggests '+best.san[0]+'.'
+   else if(game.unit==='mate'&&game.value*sign<0)why='The engine no longer sees a forced mate for '+opponent+'.'
+   else if(reply&&!p.legal.includes(game.bestMove))why=opponent+' can no longer play '+reply+' from the same square. The engine now suggests '+best.san[0]+'.'
    else if(knightTargets.length)why='The knight on '+p.played.slice(2,4)+' attacks '+knightTargets.join(' and ')+'.'
-   else if(p.after.endsWith('+'))why=opponent+' must respond to the check. Stockfish suggests '+best.san[0]+'.'
+   else if(p.after.endsWith('+'))why=opponent+' must respond to the check. The engine suggests '+best.san[0]+'.'
    else if(game.unit==='cp'&&(p.value-game.value)*sign>0){
     const gain=((p.value-game.value)*sign/100).toFixed(2)
     why=side+' gets a position rated '+gain+' pawns better than in the game, even after '+opponent+' replies with '+best.san[0]+'.'
@@ -202,7 +202,7 @@ function setupPractice(positions,button,enter,exit,clear,replayChoice,resetChoic
    return
   }
   if(p.played===best||p.terminal==='checkmate'){
-   reveal(true,p.after+(p.terminal==='checkmate'?' is checkmate!':' matches Stockfish’s choice.'))
+   reveal(true,p.after+(p.terminal==='checkmate'?' is checkmate!':' matches the engine’s choice.'))
    compare(entry)
    return
   }
@@ -212,12 +212,12 @@ function setupPractice(positions,button,enter,exit,clear,replayChoice,resetChoic
   const score=p.terminal?0.5:expected(lines[0].wdl)
   const loss=expected(before().wdl)-score
   if(p.played!==original().played&&loss<=0.02){
-   reveal(true,p.after+' is a strong alternative. Stockfish originally preferred '+original().review.recommendedSAN+'.')
+   reveal(true,p.after+' is a strong alternative. The engine originally preferred '+original().review.recommendedSAN+'.')
    compare(entry)
    return
   }
   feedback.textContent=scoreText(before())+' → '+scoreText(p)+' (White)\n'+p.after+(p.played===original().played?' repeats the game move.':score>expected(original().wdl)?' improves on the game move. Look for an even stronger option.':' leaves room for improvement.')+
-   (lines?' Stockfish replies with '+lines[0].san[0]+'.':' The position is drawn.')
+   (lines?' The engine replies with '+lines[0].san[0]+'.':' The position is drawn.')
   el('again').hidden=false
  }
  function error(text){

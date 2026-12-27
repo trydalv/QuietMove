@@ -15,7 +15,7 @@ var version string
 
 func main() {
 	data := flag.String("data-dir", "", "folder for engines and cached reviews")
-	path := flag.String("engine", "", "path to an existing Stockfish executable")
+	path := flag.String("engine", "", "path to a trusted local UCI engine with MultiPV and WDL")
 	install := flag.Bool("setup", true, "download missing Stockfish on supported platforms")
 	check := flag.Bool("check", false, "check packaged resources and GIF rendering without opening a window")
 	flag.Parse()

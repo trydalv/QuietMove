@@ -56,7 +56,7 @@ func serveVariation(w http.ResponseWriter, r *http.Request, engine *analysis.Ana
 		return
 	}
 	if engine == nil {
-		enc.Encode(map[string]string{"error": "Stockfish is unavailable."})
+		enc.Encode(map[string]string{"error": "The engine is unavailable."})
 		return
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
@@ -65,7 +65,7 @@ func serveVariation(w http.ResponseWriter, r *http.Request, engine *analysis.Ana
 	case busy <- struct{}{}:
 		defer func() { <-busy }()
 	case <-ctx.Done():
-		enc.Encode(map[string]string{"error": "Stockfish is busy. Try again."})
+		enc.Encode(map[string]string{"error": "The engine is busy. Try again."})
 		return
 	}
 	lines, err := engine.Continuations(ctx, g)

@@ -47,6 +47,10 @@ func (s Score) points(black bool) int {
 	return 2*s.WDL[0] + s.WDL[1]
 }
 
+// Bump when the rules for grading a saved review change. Raw searches
+// can still be reused since grades are computed after loading the cache.
+const gradingVersion = 1
+
 func (a *Analyzer) Analyze(ctx context.Context, positions []Position) (Report, bool, error) {
 	r, hit, err := a.Run(ctx, positions)
 	if err != nil {
@@ -56,6 +60,7 @@ func (a *Analyzer) Analyze(ctx context.Context, positions []Position) (Report, b
 	if err != nil {
 		return Report{}, false, err
 	}
+	r.GradingVersion = gradingVersion
 	check := make([]bool, len(positions))
 	for i := 1; i < len(positions); i++ {
 		before, after := r.Positions[i-1], r.Positions[i]
@@ -120,7 +125,7 @@ func refine(before Evaluation, after *Evaluation, verified Evaluation) {
 			pos := chess.NewGame(start).Position()
 			for _, reply := range pos.ValidMoves() {
 				if reply.String() == after.Best {
-					review.Reason = fmt.Sprintf("%s offers the %s. Stockfish still favors this move after %s accepts the sacrifice.", review.Side, pieceAt(pos.Board(), reply.S2()), chess.AlgebraicNotation{}.Encode(pos, reply))
+					review.Reason = fmt.Sprintf("%s offers the %s. The engine still favors this move after %s accepts the sacrifice.", review.Side, pieceAt(pos.Board(), reply.S2()), chess.AlgebraicNotation{}.Encode(pos, reply))
 					break
 				}
 			}
@@ -139,7 +144,7 @@ func refine(before Evaluation, after *Evaluation, verified Evaluation) {
 		for _, m := range pos.ValidMoves() {
 			if m.String() == pair.Second.Move {
 				alternative := chess.AlgebraicNotation{}.Encode(pos, m)
-				review.Reason = fmt.Sprintf("Stockfish evaluates %s at %s and %s at %s from White’s perspective.", review.Recommended, displayScore(pair.First.Score), alternative, displayScore(pair.Second.Score))
+				review.Reason = fmt.Sprintf("The engine evaluates %s at %s and %s at %s from White’s perspective.", review.Recommended, displayScore(pair.First.Score), alternative, displayScore(pair.Second.Score))
 				break
 			}
 		}

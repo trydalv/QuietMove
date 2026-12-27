@@ -324,8 +324,8 @@ function describeTiming(){
  const t=timing()
  const examples=['Brilliant','Blunder','Checkmate'].filter(k=>t[k]).map(k=>k+' '+t[k]/1000+' s')
  el('timingSummary').textContent=(examples.length?examples.join(' · ')+'. ':'')+(needsGrades(t)?
-  'Move timing uses Stockfish even with annotations off.':
-  'This timing works without Stockfish.')
+  'Move timing uses the engine even with annotations off.':
+  'This timing works without engine analysis.')
 }
 function changed(){
  describeTiming()
@@ -398,7 +398,7 @@ async function analyzeGame(payload){
  el('work').hidden=false
  el('progress').removeAttribute('value')
  el('cancel').onclick=()=>controller.abort()
- message('Starting Stockfish…')
+ message('Starting analysis…')
  try{
   for await(const update of updates('/analyze',payload,controller.signal)){
     if(update.report)return report(update.report,update.hit,false)
@@ -532,7 +532,7 @@ async function engineStatus(action=''){
   el('retrySetup').hidden=ready||busy
   el('repairSetup').hidden=!s.Managed||ready||busy
   const notice=el('setupNotice')
-  notice.textContent=[s.Notice,busy?s.Message:ready?'':'Stockfish is offline. Open Engine offline for details.',ready?'':'You can still edit PGNs and create GIFs with annotations off and fixed timing.'].filter(Boolean).join(' ')
+  notice.textContent=[s.Notice,busy?s.Message:ready?'':'The engine is offline. Open Engine offline for details.',ready?'':'You can still edit PGNs and create GIFs with annotations off and fixed timing.'].filter(Boolean).join(' ')
   notice.hidden=!notice.textContent
   if(busy)setupTimer=setTimeout(()=>engineStatus(),750)
  }catch{el('engineMessage').textContent='Could not read engine status.'}
@@ -540,7 +540,7 @@ async function engineStatus(action=''){
 el('engineInfo').onclick=()=>{el('engineDialog').showModal();engineStatus()}
 el('closeEngine').onclick=()=>el('engineDialog').close()
 el('clearCache').onclick=async()=>{
- if(!confirm('Clear cached Stockfish reports? Saved games and the engine will stay in place.'))return
+ if(!confirm('Clear cached engine reports? Saved games and the engine will stay in place.'))return
  try{
   const res=await fetch('/status?action=clear',{method:'POST',headers:{'X-Quiet-Move':'desktop','Content-Type':'application/json'},body:'{}'})
   el('cacheInfo').textContent=res.ok?'Cache cleared. Saved games are unchanged.':await res.text()

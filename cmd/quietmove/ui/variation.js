@@ -163,7 +163,7 @@ function setupVariation({board,tiles,men,positions,frames,paint,place,values,ori
   el('deepSearch').disabled=!!p.terminal
   el('retrySearch').hidden=true
   el('toMove').textContent=p.terminal?p.terminal[0].toUpperCase()+p.terminal.slice(1):(p.fen.split(' ')[1]==='w'?'White':'Black')+' to move'
-  el('lineDepth').textContent=lines?'Stockfish · Depth '+lines[0].depth:''
+  el('lineDepth').textContent=lines?'Engine · Depth '+lines[0].depth:''
   status.textContent=p.terminal?'End of variation. Step back to explore another move.':lines?'Evaluation for White':'Evaluating…'
   const list=el('lines')
   list.replaceChildren()

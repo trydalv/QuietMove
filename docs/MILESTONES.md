@@ -2,6 +2,10 @@
 
 The milestones below track implementation and verification. See [GitHub Releases](https://github.com/trydalv/QuietMove/releases) for published builds.
 
+## Active plan — iPhone
+
+Follow the [iPhone milestones](iphone.md) in order. The first decision is whether an embedded engine can support reliable offline reviews while preserving Quiet Move's licensing and battery goals. The desktop release history follows.
+
 ## Beta 4 — trustworthy analysis and review
 
 - [x] QM-001 Keep the last complete Stockfish score and its own principal variation together. Reject bounds and invalidate stale disk reports.

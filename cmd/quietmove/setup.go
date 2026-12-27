@@ -34,7 +34,7 @@ func (s *workspace) start(repair bool) {
 	s.cancel = cancel
 	cfg := s.status
 	s.status.State = "working"
-	s.status.Message = "Checking Stockfish…"
+	s.status.Message = "Checking local engine…"
 	go func() {
 		defer cancel()
 		var err error

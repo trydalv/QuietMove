@@ -8,6 +8,7 @@
 | [cmd/quietmove/ui](../cmd/quietmove/ui) | Embedded HTML, CSS, JavaScript and logo |
 | [cmd/quietmove/book](../cmd/quietmove/book) | Opening book generator and generated indexes |
 | [cmd/chessgif](../cmd/chessgif) | Command-line converter |
+| [cmd/enginebench](../cmd/enginebench) | Offline engine comparison with bundled fixtures. See the [benchmark protocol and results](engine-benchmark.md). |
 | [internal/stockfish](../internal/stockfish) and [cmd/setup](../cmd/setup) | Verified Stockfish installation |
 | [examples](../examples) | Opera Game PGN and a configuration template |
 | [scripts](../scripts) | Release packaging, notices and version selection |
@@ -38,7 +39,7 @@ Before promoting a beta, launch from Start or Applications, load a PGN, save a G
 
 The Wails window serves embedded assets and calls Go handlers in process. No TCP listener is started. The UI uses Wails streams for analysis, variations, live games and GIFs so intermediate updates and cancellation work across WebView implementations. The native save dialog chooses export paths. The app’s WebView profile stores games, notes and preferences separately from the engine cache.
 
-Live analysis and GIF encoding have separate capacity. A review allows three minutes plus one second per position. Balanced analysis uses two threads, 64 MiB hash and 200 ms per position. Selected positions get a second 600 ms search with two candidate moves. The extra results are saved separately alongside the original analysis. Reports include engine metadata and positions in `cache/<hash>/analysis.json`. Changing GIF options reuses the same analysis. Oldest reports are evicted above 256 MiB.
+Live analysis and GIF encoding have separate capacity. A review allows three minutes plus one second per position. Balanced analysis uses two threads, 64 MiB hash and 200 ms per position. Selected positions get a second 600 ms search with two candidate moves. The extra results are saved separately alongside the original analysis. Reports include engine metadata and positions in `cache/<hash>/analysis.json`. Changing GIF options reuses the same analysis. Oldest reports are evicted above 256 MiB. Each finished position also updates a `.partial.json` [checkpoint](../analysis/checkpoint.go) beside the report. An interrupted pass resumes only for the same engine, settings and positions, and the checkpoint is removed once the pass completes.
 
 For the optional Stockfish integration test on Windows, set `$env:STOCKFISH_TEST=(Resolve-Path engines/stockfish-18.exe).Path` before running `go test -tags purego ./...`.
 

@@ -6,7 +6,7 @@ import (
 	"time"
 )
 
-// Each analyzer owns at most one idle variation process. A checked-out
+// Each UCI engine owns at most one idle variation process. A checked-out
 // process belongs exclusively to its request until the search completes.
 type variationWorker struct {
 	mu    sync.Mutex
@@ -45,16 +45,20 @@ func (w *variationWorker) put(u *uciSession) {
 	w.timer = timer
 }
 
-func (a *Analyzer) variationSearch(ctx context.Context, command string, read func([]string)) error {
+func (a *uciEngine) variationSearch(ctx context.Context, cfg Settings, command string, read func([]string)) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
 	u := a.worker.take()
+	if u != nil && (u.settings.Threads != cfg.Threads || u.settings.HashMB != cfg.HashMB) {
+		u.close()
+		u = nil
+	}
 	if u != nil {
 		interrupt := context.AfterFunc(ctx, u.interrupt)
 		err := u.exchange("ucinewgame\nisready", "readyok", func([]string) {})
 		if err == nil {
-			err = u.exchange(command, "bestmove", read)
+			err = u.search(command, cfg.Millis*2, read)
 			if interrupt() && err == nil && ctx.Err() == nil {
 				a.worker.put(u)
 				return nil
@@ -73,7 +77,7 @@ func (a *Analyzer) variationSearch(ctx context.Context, command string, read fun
 	}
 	process, cancel := context.WithCancel(context.Background())
 	stop := context.AfterFunc(ctx, cancel)
-	fresh, err := startEngine(process, a.path, a.cfg, 3)
+	fresh, err := startEngine(process, a.path, cfg, 3)
 	if err != nil {
 		stop()
 		cancel()
@@ -81,7 +85,7 @@ func (a *Analyzer) variationSearch(ctx context.Context, command string, read fun
 	}
 	freshClose := fresh.close
 	fresh.close = func() { cancel(); freshClose() }
-	err = fresh.exchange(command, "bestmove", read)
+	err = fresh.search(command, cfg.Millis*2, read)
 	if stop() && err == nil && ctx.Err() == nil {
 		a.worker.put(&fresh)
 		return nil

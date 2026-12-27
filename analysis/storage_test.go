@@ -14,7 +14,7 @@ func TestTrimReports(t *testing.T) {
 	if err := os.Mkdir(dir, 0700); err != nil {
 		t.Fatal(err)
 	}
-	for _, file := range []string{"analysis.json", "comparisons-v1-" + strings.Repeat("b", 64) + ".json", "notes.txt"} {
+	for _, file := range []string{"analysis.json", "comparisons-v1-" + strings.Repeat("b", 64) + ".json", "analysis.partial.json", "report-123", "notes.txt"} {
 		if err := os.WriteFile(filepath.Join(dir, file), []byte("abc"), 0600); err != nil {
 			t.Fatal(err)
 		}

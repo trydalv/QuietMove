@@ -266,7 +266,7 @@ func (s *workspace) handler() http.Handler {
 			return
 		}
 		if engine == nil {
-			http.Error(w, "Stockfish unavailable. Restart with an internet connection or supply -engine /path/to/stockfish.", 503)
+			http.Error(w, "Engine unavailable. Check engine setup or supply -engine /path/to/stockfish.", 503)
 			return
 		}
 		positions, game, err := chessgif.GamePositions(req.PGN)
