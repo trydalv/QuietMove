@@ -13,16 +13,16 @@ func TestHabits(t *testing.T) {
 	exposed := func(piece string) *Cause { return &Cause{Kind: LostMaterial, Slip: Exposed, Piece: piece} }
 	fork := &Cause{Kind: LostToCheck, Slip: Exposed, Theme: Fork, Piece: "rook"}
 	h := HabitsOf([]PlayedGame{
-		{reasonVersion, []PlayedMove{
+		{gradingVersion, reasonVersion, []PlayedMove{
 			move(3, .10, exposed("knight")), move(9, .30, exposed("bishop")), move(11, .04, exposed("queen")),
 			theirs(move(4, .20, exposed("knight"))), theirs(move(6, .50, &Cause{Kind: AllowedMate})), move(15, .90, nil),
 		}},
-		{0, []PlayedMove{move(5, .80, fork)}},
-		{reasonVersion, []PlayedMove{
+		{0, 0, []PlayedMove{move(5, .80, fork)}},
+		{gradingVersion - 1, reasonVersion, []PlayedMove{
 			move(7, .20, exposed("knight")), move(21, .70, fork), move(23, .15, &Cause{Kind: LostMaterial, Piece: "pawn"}),
 		}},
 	})
-	if h.Games != 2 || h.Costly != 6 || h.Explained != 5 || h.Unclear != 1 || !reflect.DeepEqual(h.Outdated, []int{1}) {
+	if h.Games != 2 || h.Costly != 6 || h.Explained != 5 || h.Unclear != 1 || !reflect.DeepEqual(h.Outdated, []int{1, 2}) {
 		t.Errorf("%+v", h)
 	}
 	if len(h.Habits) != 2 {

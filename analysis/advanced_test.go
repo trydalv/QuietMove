@@ -26,8 +26,9 @@ func TestAdvancedGrades(t *testing.T) {
 		{"Black", "Best", "Great", 950, 750, 950},
 		{"White", "Best", "Best", 950, 900, 950},
 		{"White", "Forced", "Forced", 950, 100, 950},
-		{"Black", "Blunder", "Missed Win", 980, 500, 480},
+		{"Black", "Blunder", "Missed Chance", 980, 500, 480},
 		{"White", "Blunder", "Blunder", 850, 500, 480},
+		{"White", "Missed Win", "Missed Win", 980, 500, 480},
 	} {
 		scoreFor := func(n int) Score {
 			if tt.side == "Black" {
@@ -37,7 +38,7 @@ func TestAdvancedGrades(t *testing.T) {
 		}
 		b := Evaluation{Best: "e2e4", Comparison: &Comparison{First: Line{Score: scoreFor(tt.first), Move: "e2e4"}, Second: Line{Score: scoreFor(tt.second), Move: "d2d4"}}}
 		a := Evaluation{Position: Position{Move: b.Best}, Score: scoreFor(tt.after), Review: &Review{Side: tt.side, Label: tt.base}}
-		if tt.base == "Blunder" {
+		if tt.base == "Blunder" || tt.base == "Missed Win" {
 			a.Move = "d2d4"
 			a.Review.Loss = .45
 		}

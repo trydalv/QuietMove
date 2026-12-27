@@ -2,7 +2,7 @@
 // remain hidden until the player solves the position or asks for the answer.
 function setupPractice(positions,button,enter,exit,clear,replayChoice,resetChoice){
  const choices=el('choices'),feedback=el('feedback')
- const errors=positions.map((p,i)=>i).filter(i=>['Mistake','Blunder','Missed Win'].includes(positions[i].review?.label))
+ const errors=positions.map((p,i)=>i).filter(i=>costlyGrades.includes(positions[i].review?.label))
  let queue=[],step=0,outcomes=[],locked=false,finished=false
  const solved=()=>outcomes.filter(result=>result==='solved').length
  const original=()=>positions[queue[step]]
@@ -17,7 +17,7 @@ function setupPractice(positions,button,enter,exit,clear,replayChoice,resetChoic
  let showingPlayed=false,lastComparison,verdict
  el('train').textContent='Retry mistakes · '+errors.length
  el('train').disabled=!errors.length
- el('train').title=errors.length?'Practice mistakes, blunders and missed wins':'No mistakes, blunders or missed wins in this review'
+ el('train').title=errors.length?'Practice the costly moves of this game':'No costly moves in this review'
  el('endTraining').onclick=exit
  let nextDue
  el('train').startDue=(ply,next,remaining)=>{
@@ -39,7 +39,7 @@ function setupPractice(positions,button,enter,exit,clear,replayChoice,resetChoic
   choices.hidden=false
   choices.replaceChildren()
   const intro=document.createElement('p')
-  intro.textContent='Choose a side to practice mistakes, blunders and missed wins.'
+  intro.textContent='Choose a side to practice its costly moves.'
   choices.append(intro)
   for(const side of ['White','Black','Both sides']){
    const items=errors.filter(i=>side==='Both sides'||positions[i].review.side===side)

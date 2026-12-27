@@ -24,6 +24,9 @@ func narrate(r *Report) {
 		if played, best := n.lines(); len(played) > 0 && len(best) > 0 {
 			if n.costly() && n.after.Terminal == "" {
 				n.review.Cause = n.cause(played, best)
+				if n.review.Label == "Missed Chance" && !n.review.Cause.chance() {
+					n.review.Label = "Blunder"
+				}
 			}
 			n.review.Reason, n.review.Detail = n.text(played, best), n.detail(played, best)
 		}
@@ -337,15 +340,7 @@ func (n narrator) detail(played, best []step) string {
 }
 
 // mate returns moves to mate for the player who moved, negative if against.
-func (n narrator) mate(s Score) int {
-	if s.Unit != "mate" {
-		return 0
-	}
-	if n.review.Side == "Black" {
-		return -s.Value
-	}
-	return s.Value
-}
+func (n narrator) mate(s Score) int { return s.mate(n.review.Side == "Black") }
 
 type step struct {
 	move  *chess.Move

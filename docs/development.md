@@ -162,7 +162,7 @@ Losing the right to castle is not a reason yet, because the board cannot show wh
 - The opponents of the same games are the comparison. They are usually about as strong, so a mistake that they make less often says something about the player.
 - Moves without a proven reason never count, and the page says how many there are. Losses that show no pattern are counted but not listed as a habit.
 
-`reasonVersion` is saved with each review. Raise it when a kind of reason is added or found differently. Reviews with an older version are left out, because their mistakes would look rarer than they were, and the page offers to update them. An update analyzes the game again with the current engine and settings, so its grades can change.
+`reasonVersion` is saved with each review. Raise it when a kind of reason is added or found differently. Reviews with an older version are left out, because their mistakes would look rarer than they were, and the page offers to update them. It also offers this for an older `gradingVersion`, but still counts those reviews. An update analyzes the game again with the current engine and settings, so its grades can change.
 
 ### Adding a reason
 
@@ -175,7 +175,7 @@ To add a reason:
 
 Give a new kind a place in `Cause.habit` and raise `reasonVersion`. Never change the meaning of an existing kind, since saved reviews use it. When someone reports a wrong or weak explanation, add that position to the examples before fixing it.
 
-`Review.Reason` is the short text. `Review.Detail` holds scores and lines for the phone’s detail panel. Neither affects grades, so wording changes do not need a new `gradingVersion`.
+`Review.Reason` is the short text. `Review.Detail` holds scores and lines for the phone’s detail panel. Neither affects grades, so wording changes do not need a new `gradingVersion`. The one link between them is Missed Chance: it becomes a Blunder if the reason says that the move itself lost something (`Cause.chance`).
 
 ## CLI quick start
 

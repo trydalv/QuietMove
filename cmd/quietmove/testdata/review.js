@@ -89,10 +89,10 @@ async function reviewChecks(){
  // The same mistake in several games is a habit. Reviews from before mistakes
  // were explained have to be updated first.
  const cause={kind:'lost-material',slip:'exposed',piece:'pawn'}
- const played=(n,version)=>({grading:{mode:'objective'},game:{white:'Anna',black:'Guest '+n,result:'*'},reasonVersion:version,
+ const played=(n,version)=>({grading:{mode:'objective'},game:{white:'Anna',black:'Guest '+n,result:'*'},gradingVersion:version&&99,reasonVersion:version,
   summary:{white:{accuracy:80},black:{accuracy:90},advantage:[0,0,0]},
   positions:ps.map((p,i)=>({...p,unit:'cp',value:0,wdl:[0,1000,0],bestMove:'d2d4',review:!i?null:
-   {side:i===1?'White':'Black',label:i===1?'Mistake':'Good',expectedPointsLost:i===1?.1+n/100:0,reason:i===1?'Puts a pawn where it can be taken.':'',cause:i===1&&version?cause:undefined}}))})
+   {side:i===1?'White':'Black',label:i===1?(n===2?'Missed Chance':'Mistake'):'Good',expectedPointsLost:i===1?.1+n/100:0,reason:i===1?'Puts a pawn where it can be taken.':'',cause:i===1&&version?cause:undefined}}))})
  const names=n=>'[White "Anna"]\n[Black "Guest '+n+'"]\n\n1. e4 e5 *'
  for(const n of [1,2,3]){
   const data=played(n,n<3?1:undefined)
@@ -108,6 +108,7 @@ async function reviewChecks(){
  check(el('statsPlayer').value==='anna','most frequent player not selected')
  check(el('habitList').textContent.includes('2 times in 2 of 2 games · Opponents 0'),'wrong count: '+el('habitList').textContent)
  check(el('habitList').querySelector('details>button').textContent.includes('Guest 2'),'not the most expensive move first')
+ check(el('breakdown').textContent.includes('Missed Chance · 1')&&el('breakdown').textContent.includes('Missed Win · 0'),'missed chance not counted: '+el('breakdown').textContent)
  check(el('updateReviews').textContent==='Update 1 older review','old review not offered')
  const engineUpdates=updates
  const bar=el('library').querySelector('.queue'),[progress,action]=bar.children

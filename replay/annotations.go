@@ -42,7 +42,8 @@ var badges = []badge{
 	{"Brilliant", "!!", color.RGBA{42, 211, 240, 255}},
 	{"Great", "!", color.RGBA{88, 73, 184, 255}},
 	{"Only Move", "", color.RGBA{28, 48, 79, 255}},
-	{"Missed Win", "×", color.RGBA{166, 48, 101, 255}},
+	{"Missed Chance", "×", color.RGBA{166, 48, 101, 255}},
+	{"Missed Win", "#", color.RGBA{112, 20, 66, 255}},
 }
 
 func (b badge) foreground() color.RGBA {
@@ -127,7 +128,7 @@ func (a Annotations) draw(img *image.Paletted, r *replay, report analysis.Report
 		}
 	}
 	var notes []string
-	if i > 0 && a.Arrows && (e.Review.Label == "Mistake" || e.Review.Label == "Blunder" || e.Review.Label == "Missed Win") {
+	if i > 0 && a.Arrows && (e.Review.Label == "Mistake" || e.Review.Label == "Blunder" || e.Review.Label == "Missed Chance" || e.Review.Label == "Missed Win") {
 		for _, m := range r.positions[i-1].ValidMoves() {
 			if m.String() == report.Positions[i-1].Best {
 				drawArrow(img, m, cell, offset, flip)

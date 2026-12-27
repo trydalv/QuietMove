@@ -34,7 +34,7 @@ Of the 30 moves selected for practice by just one engine in A, 13 showed the sam
 
 ### Notable grades
 
-Each cell gives Stockfish's count, Caissa's count and the number of identical moves receiving the grade from both.
+Each cell gives Stockfish's count, Caissa's count and the number of identical moves receiving the grade from both. Missed Win is now called Missed Chance unless a forced checkmate was missed. These counts are from before that change.
 
 | Grade | A | B |
 | --- | ---: | ---: |

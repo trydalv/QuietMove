@@ -14,8 +14,9 @@ const reasonVersion = 1
 
 // PlayedGame is what the habits of one player need to know about a saved review.
 type PlayedGame struct {
-	ReasonVersion int          `json:"reasonVersion"`
-	Moves         []PlayedMove `json:"moves"`
+	GradingVersion int          `json:"gradingVersion"`
+	ReasonVersion  int          `json:"reasonVersion"`
+	Moves          []PlayedMove `json:"moves"`
 }
 
 // PlayedMove is a move of either player that may have been costly.
@@ -30,7 +31,7 @@ type PlayedMove struct {
 // serve as the comparison, since they are usually about as strong.
 type Habits struct {
 	Games     int     `json:"games"`     // Games that were counted.
-	Outdated  []int   `json:"outdated"`  // Games that need a new review first.
+	Outdated  []int   `json:"outdated"`  // Games with an older review than this version makes.
 	Costly    int     `json:"costly"`    // Costly moves of the player.
 	Explained int     `json:"explained"` // Those with a proven reason.
 	Unclear   int     `json:"unclear"`   // Those with a reason that shows no habit.
@@ -65,9 +66,11 @@ func HabitsOf(games []PlayedGame) Habits {
 	h := Habits{Outdated: []int{}, Habits: []Habit{}}
 	found := map[string]*Habit{}
 	for i, g := range games {
-		if g.ReasonVersion < reasonVersion {
+		if g.ReasonVersion < reasonVersion || g.GradingVersion < gradingVersion {
 			h.Outdated = append(h.Outdated, i)
-			continue
+		}
+		if g.ReasonVersion < reasonVersion {
+			continue // Older badges do not matter here, older reasons do.
 		}
 		h.Games++
 		for _, m := range g.Moves {

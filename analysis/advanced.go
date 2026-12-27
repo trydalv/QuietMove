@@ -51,9 +51,21 @@ func (s Score) points(black bool) int {
 	return 2*s.WDL[0] + s.WDL[1]
 }
 
+// mate returns the moves until the side mates, negative if it gets mated. It is
+// zero without a forced mate.
+func (s Score) mate(black bool) int {
+	switch {
+	case s.Unit != "mate":
+		return 0
+	case black:
+		return -s.Value
+	}
+	return s.Value
+}
+
 // Bump when the rules for grading a saved review change. Raw searches
 // can still be reused since grades are computed after loading the cache.
-const gradingVersion = 2
+const gradingVersion = 3
 
 // Analyze grades a game in rounds. Each one spends more on fewer positions.
 func (a *Analyzer) Analyze(ctx context.Context, positions []Position) (Report, bool, error) {
@@ -158,8 +170,8 @@ func refine(before Evaluation, after *Evaluation, verified Evaluation) {
 		return
 	}
 	if after.Move != pair.First.Move {
-		if review.Loss >= .2 && first >= 1800 && after.points(black) <= 1200 && (after.Terminal == "stalemate" || verified.Depth > 0 && verified.points(black) <= 1200) {
-			review.Label = "Missed Win"
+		if review.Label != "Missed Win" && review.Loss >= .2 && first >= 1800 && after.points(black) <= 1200 && (after.Terminal == "stalemate" || verified.Depth > 0 && verified.points(black) <= 1200) {
+			review.Label = "Missed Chance"
 		}
 		return
 	}

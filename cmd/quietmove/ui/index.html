@@ -197,7 +197,7 @@ try{if(localStorage.getItem('studioDark')==='false')document.documentElement.cla
 <details><summary>How are moves graded?</summary>
 <p>Accuracy is this app’s estimate. Each decision scores 100 × exp(−5 × expected points lost), averaged by player. Forced replies are excluded. A dash means there were no decisions to grade. Engine estimates can be generous in positions already won or lost.</p>
 <p>Forced means there was just one legal move. Best means the engine chose this move or it delivered checkmate. Both count as zero loss.</p>
-<p>The engine checks selected positions again with two candidate moves. Great rewards a clear gap over the next choice. Only Move preserves a win or avoids a likely loss when alternatives fall short. Brilliant recognizes a sound sacrifice. Missed Win marks a lost winning opportunity. These are estimates from a limited search.</p>
+<p>The engine checks selected positions again with two candidate moves. Great rewards a clear gap over the next choice. Only Move preserves a win or avoids a likely loss when alternatives fall short. Brilliant recognizes a sound sacrifice. Missed Chance marks a winning advantage that slipped away. Missed Win is kept for a forced checkmate that did. These are estimates from a limited search.</p>
 <p>Objective grades use the mover’s drop in expected score (win probability plus half the draw probability). Excellent is below 2%, Good starts at 2%, Inaccuracy at 5%, Mistake at 10% and Blunder at 20%. Short searches can miss tactics, and large advantages can mask errors.</p>
 <p>Rating-aware mode uses a coaching rule for those four thresholds. Below 1000 they are multiplied by 1.5, from 1000 to 1399 by 1.25, from 1400 to 1799 by 1, from 1800 to 2199 by 0.9, and from 2200 by 0.8. Best, forced and special grades stay the same.</p>
 <p>Engine pick shows the recommendation before the move. Score and W / D / L are for White after the move, in pawns and results per 1,000 respectively. M indicates mate. Best reply is the next player's move in coordinate notation.</p></details>
@@ -245,7 +245,7 @@ try{if(localStorage.getItem('studioDark')==='false')document.documentElement.cla
 <label><input type="checkbox" id="score">Score for White</label>
 <label><input type="checkbox" id="arrows">Best move arrows</label>
 </div>
-<p>Annotations use local analysis. Arrows show a better move after a mistake, blunder or missed win.</p>
+<p>Annotations use local analysis. Arrows show a better move after a mistake, blunder, missed chance or missed win.</p>
 </fieldset>
 <div class="actions row"><button id="render">Create GIF</button><button hidden id="cancelGIF">Cancel export</button></div>
 <div id="gifStatus" role="status"></div>

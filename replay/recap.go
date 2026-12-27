@@ -114,7 +114,7 @@ func WriteRecap(dst io.Writer, game GameInfo, report analysis.Report, grading an
 	if a.Summary {
 		line(266)
 		var rows []badge
-		for _, label := range []string{"Brilliant", "Great", "Only Move", "Best", "Excellent", "Good", "Inaccuracy", "Mistake", "Blunder", "Missed Win", "Forced"} {
+		for _, label := range []string{"Brilliant", "Great", "Only Move", "Best", "Excellent", "Good", "Inaccuracy", "Mistake", "Blunder", "Missed Chance", "Missed Win", "Forced"} {
 			for _, b := range badges {
 				if b.label == label && s.White.Counts[label]+s.Black.Counts[label] > 0 {
 					rows = append(rows, b)

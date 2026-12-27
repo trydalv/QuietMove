@@ -84,6 +84,7 @@ func classify(before, after Evaluation, forced bool) Review {
 	// Independent searches can disagree. Never penalize the engine's own
 	// recommendation, a forced reply, or an alternative immediate mate.
 	label := lossGrade(loss, 100)
+	black := side == "Black"
 	switch {
 	case forced:
 		label = "Forced"
@@ -91,6 +92,10 @@ func classify(before, after Evaluation, forced bool) Review {
 	case before.Best == after.Move || after.Terminal == "checkmate":
 		label = "Best"
 		loss = 0
+	case loss >= 200 && before.mate(black) > 0 && after.mate(black) == 0:
+		// Only a forced checkmate is a win for certain. Letting go of any other
+		// lead is a missed chance (see refine).
+		label = "Missed Win"
 	}
 	return Review{Side: side, Label: label, Loss: float64(max(0, loss)) / 2000}
 }

@@ -127,7 +127,7 @@ func TestCancelDuringRest(t *testing.T) {
 
 func TestBadgeArtwork(t *testing.T) {
 	badges, err := Badges()
-	if err != nil || len(badges) != 11 {
+	if err != nil || len(badges) != 12 {
 		t.Fatalf("%d badges, %v", len(badges), err)
 	}
 	for _, b := range badges {

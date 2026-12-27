@@ -36,9 +36,9 @@ struct BadgeView: View {
 
 enum Grade {
     /// Best first, matching the desktop order.
-    static let all = ["Brilliant", "Great", "Only Move", "Best", "Excellent", "Good", "Forced", "Inaccuracy", "Mistake", "Missed Win", "Blunder"]
-    static let key: Set = ["Brilliant", "Great", "Only Move", "Mistake", "Missed Win", "Blunder"]
-    static let striking: Set = ["Brilliant", "Missed Win", "Blunder"]
+    static let all = ["Brilliant", "Great", "Only Move", "Best", "Excellent", "Good", "Forced", "Inaccuracy", "Mistake", "Missed Chance", "Missed Win", "Blunder"]
+    static let key: Set = ["Brilliant", "Great", "Only Move", "Mistake", "Missed Chance", "Missed Win", "Blunder"]
+    static let striking: Set = ["Brilliant", "Missed Chance", "Missed Win", "Blunder"]
 
     static func meaning(_ label: String) -> String {
         switch label {
@@ -51,7 +51,8 @@ enum Grade {
         case "Forced": "There was only one legal move."
         case "Inaccuracy": "Costs 5 to 10% of the expected score."
         case "Mistake": "Costs 10 to 20% of the expected score."
-        case "Missed Win": "Lets a winning position slip."
+        case "Missed Chance": "Lets a winning advantage slip."
+        case "Missed Win": "Lets a forced checkmate slip."
         case "Blunder": "Costs 20% or more of the expected score."
         default: ""
         }

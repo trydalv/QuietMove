@@ -25,7 +25,7 @@ type stats struct {
 }
 
 func practice(label string) bool {
-	return label == "Blunder" || label == "Missed Win" || label == "Mistake"
+	return label == "Blunder" || label == "Missed Chance" || label == "Missed Win" || label == "Mistake"
 }
 
 func validDecision(p analysis.Evaluation) bool {

@@ -20,12 +20,13 @@ The downloaded JSON includes a `review` object for each played move. The field `
 
 ## Advanced grades
 
-The second pass checks promising engine choices and potential missed wins. A special grade requires the two searches to agree on the top move. Comparisons use the last completed pair at the same depth. All thresholds use expected points from the mover's perspective.
+The second pass checks promising engine choices and potential missed chances. A special grade requires the two searches to agree on the top move. Comparisons use the last completed pair at the same depth. All thresholds use expected points from the mover's perspective.
 
 - **Brilliant** requires a best move offering at least two points of material to the engine's best reply, after immediate exchanges. It needs a meaningful advantage over alternatives or a faster forced mate. This conservative rule can miss sacrifices that the opponent should decline.
 - **Only Move** requires at least a 30 percentage point gap and a second choice that leaves a likely loss or gives away a winning edge. Multiple moves must be legal.
 - **Great** requires a gap of at least 15 percentage points when the higher grades do not apply.
-- **Missed Win** requires losing at least 20 percentage points from a winning position (90% or better) to 60% or less, with a second check of the resulting position or a stalemate.
+- **Missed Chance** requires losing at least 20 percentage points from a winning position (90% or better) to 60% or less, with a second check of the resulting position or a stalemate. If the explanation says that the move itself lost something, such as a piece, it stays a Blunder.
+- **Missed Win** requires a forced checkmate before the move, none for either side after it and a loss of at least 10 percentage points. A lead alone is never a Missed Win, however large. Reviews from before this rule can show Missed Win for a missed chance until you update them.
 
 Grades are estimates. A short engine search can change its evaluation, especially in complex tactical positions. The selected move panel and exported JSON include explanations for special grades.
 
@@ -59,7 +60,7 @@ Only moves with a proven reason count, about a third of the costly ones. Ten gam
 
 After solving or revealing a position, click **Played** or **Engine pick** to replay either move from its starting position. An accepted alternative appears as **Your move**. Comparing moves leaves the practice score unchanged. When the explanation of a missed chance names another good move than the engine’s favorite, both solve the position.
 
-Choose **Retry mistakes** and a side to practice mistakes, blunders and missed wins. Play a move before revealing the answer. A hint identifies the starting square. Solving with hints counts, while skipping or revealing the answer does not. The session score resets when you leave practice.
+Choose **Retry mistakes** and a side to practice mistakes, blunders, missed chances and missed wins. Play a move before revealing the answer. A hint identifies the starting square. Solving with hints counts, while skipping or revealing the answer does not. The session score resets when you leave practice.
 
 The engine pick and immediate checkmates count as solutions. Other moves besides the original game move also count if a fresh search estimates a loss of at most two percentage points in expected score. Short searches can vary. Press Escape or **Back to game** to return to the original review.
 
@@ -143,7 +144,7 @@ For CLI use, add a `timing` field to `config.json` in milliseconds. For example,
 }
 ```
 
-Grade keys use the exact review names, including spaces in `Only Move` and `Missed Win`. Use `-fixed` to ignore overrides for one export and `-engine` for a custom Stockfish executable.
+Grade keys use the exact review names, including spaces in `Only Move`, `Missed Chance` and `Missed Win`. Use `-fixed` to ignore overrides for one export and `-engine` for a custom Stockfish executable.
 
 ## GIF annotations
 
@@ -154,7 +155,7 @@ Choose any combination of the checkboxes, then click **Create GIF**. Quiet Move 
 | Move badges | A colored symbol on the destination square and the grade next to the player who moved |
 | Evaluation bar | White at the bottom and Black at the top, with a gold midpoint mark. This adds one quarter of a square to the left of the board. |
 | Score for White | Positive favors White. M3 means White can force mate in three, and −M3 favors Black. |
-| Best move arrows | A teal arrow and suggested notation on Mistake, Blunder and Missed Win frames, showing the alternative from the position before the error |
+| Best move arrows | A teal arrow and suggested notation on Mistake, Blunder, Missed Chance and Missed Win frames, showing the alternative from the position before the error |
 
 With the default orientation and player names present, Black appears above the board and White below. Each player's last move, grade and score stay beside their name until they move again. Ratings printed beside names come from the PGN. The GIF loops directly from the final board position to the start.
 

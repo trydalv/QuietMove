@@ -58,7 +58,7 @@ A grade says how much a move cost. Quiet Move also looks for the reason and stat
 | Move | Explanation |
 | --- | --- |
 | **5. dxc5**, Blunder | Drops the bishop. Black checks on a5 and takes it next. |
-| **5... a6**, Missed Win | Misses Qa5+, which attacks the king and bishop at once. |
+| **5... a6**, Missed Chance | Misses Qa5+, which attacks the king and bishop at once. |
 | **3... Bc5**, Blunder | Comes too early. The knight was needed on c6 first. |
 | **11. Bxb5+**, Only Move | The only move that keeps White winning. Taking with the queen lets Black back into the game. |
 

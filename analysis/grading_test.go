@@ -10,11 +10,11 @@ func TestRatingPolicy(t *testing.T) {
 	r := Report{Positions: []Evaluation{
 		{Review: &Review{Side: "White", Loss: .12, Label: "Mistake"}},
 		{Review: &Review{Side: "Black", Loss: .09, Label: "Inaccuracy"}},
-		{Review: &Review{Side: "Black", Loss: .4, Label: "Missed Win"}},
+		{Review: &Review{Side: "Black", Loss: .4, Label: "Missed Chance"}},
 		{Review: &Review{Side: "White", Label: "Brilliant"}},
 	}}
 	adjusted := r.WithGrading(g)
-	for i, want := range []string{"Inaccuracy", "Mistake", "Missed Win", "Brilliant"} {
+	for i, want := range []string{"Inaccuracy", "Mistake", "Missed Chance", "Brilliant"} {
 		if adjusted.Positions[i].Review.Label != want {
 			t.Fatal(i, adjusted.Positions[i].Review)
 		}

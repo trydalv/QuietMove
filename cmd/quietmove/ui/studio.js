@@ -1,4 +1,6 @@
 const el=id=>document.getElementById(id)
+// Grades that are worth another look and can be practiced.
+const costlyGrades=['Mistake','Blunder','Missed Chance','Missed Win']
 /* desktop */
 
 const boardMode=(()=>{
@@ -128,7 +130,7 @@ function filters(positions,side=''){
  el('clearFilters').hidden=!side
  const group=el('filters')
  group.replaceChildren()
- for(const name of ['All','Brilliant','Great','Only Move','Best','Excellent','Good','Inaccuracy','Mistake','Blunder','Missed Win','Forced']){
+ for(const name of ['All','Brilliant','Great','Only Move','Best','Excellent','Good','Inaccuracy',...costlyGrades,'Forced']){
   const count=positions.filter(p=>p.review&&(!side||side===p.review.side)&&(name==='All'||p.review.label===name)).length
   if(!count&&name!=='All')continue
   const button=document.createElement('button')
@@ -193,7 +195,7 @@ function overview(data){
  slider.value=0
  const showBoard=setupReplay(data.positions,values)
  const notes=studyNotes(data,el('pgn').value)
- const critical=data.positions.flatMap((p,i)=>['Mistake','Blunder','Missed Win','Only Move','Brilliant'].includes(p.review?.label)?[i]:[])
+ const critical=data.positions.flatMap((p,i)=>[...costlyGrades,'Only Move','Brilliant'].includes(p.review?.label)?[i]:[])
  el('critical').hidden=!critical.length
  function jumpCritical(direction){
   const target=(direction>0?critical:[...critical].reverse()).find(i=>(i-slider.value)*direction>0)
@@ -301,11 +303,11 @@ function report(data,hit,sample,stored=false,storedID){
 }
 const options=[...document.querySelectorAll('.options input')]
 const presets={
- highlights:{base:1,Start:1.5,Forced:0.4,Great:1.8,'Only Move':2,Brilliant:3,Mistake:1.5,Blunder:2.5,'Missed Win':2.5,Checkmate:4,End:2},
- quick:{base:0.35,Start:0.8,Forced:0.2,Great:0.8,'Only Move':1,Brilliant:1.5,Mistake:0.75,Blunder:1.25,'Missed Win':1.25,Checkmate:2,End:1}
+ highlights:{base:1,Start:1.5,Forced:0.4,Great:1.8,'Only Move':2,Brilliant:3,Mistake:1.5,Blunder:2.5,'Missed Chance':2.5,'Missed Win':2.5,Checkmate:4,End:2},
+ quick:{base:0.35,Start:0.8,Forced:0.2,Great:0.8,'Only Move':1,Brilliant:1.5,Mistake:0.75,Blunder:1.25,'Missed Chance':1.25,'Missed Win':1.25,Checkmate:2,End:1}
 }
 const timingFields=new Map()
-for(const name of ['Start','End','Checkmate','Forced','Best','Excellent','Good','Inaccuracy','Mistake','Blunder','Missed Win','Only Move','Great','Brilliant']){
+for(const name of ['Start','End','Checkmate','Forced','Best','Excellent','Good','Inaccuracy',...costlyGrades,'Only Move','Great','Brilliant']){
  const label=document.createElement('label')
  label.textContent=({Start:'Opening frame',End:'Final hold'})[name]||name
  const input=document.createElement('input')

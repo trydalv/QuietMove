@@ -13,7 +13,7 @@ const habits=(()=>{
    moves.push({ply,opponent:r.side!==side,loss:r.expectedPointsLost,cause:r.cause?{kind,slip,theme,piece}:null})
    names.set(ply,{move:p.after,reason:r.reason})
   })
-  return {counted:{reasonVersion:data.reasonVersion||0,moves},names}
+  return {counted:{gradingVersion:data.gradingVersion||0,reasonVersion:data.reasonVersion||0,moves},names}
  }
  const plural=(n,one)=>n===1?'1 '+one:n+' '+one+'s'
  function card(habit,total,top,games,{restore,practice}){

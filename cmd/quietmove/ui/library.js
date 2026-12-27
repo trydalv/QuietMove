@@ -335,7 +335,7 @@ const library=(()=>{
     if(item){
      const ps=cursor.value.data.positions
      ps.forEach((p,i)=>{
-      if(!i||!['Mistake','Blunder','Missed Win'].includes(p.review?.label)||!ps[i-1].bestMove)return
+      if(!i||!costlyGrades.includes(p.review?.label)||!ps[i-1].bestMove)return
       const key=trainingKey(ps[i-1]),when=progress(ps[i-1]).due||0
       if(when<=now&&(!due.has(key)||due.get(key).item.time<item.time))due.set(key,{item,ply:i,when})
      })
@@ -487,7 +487,7 @@ function playerRows(item,data){
    const r=p.review
    if(r?.side!==side)return
    const grade=r.objectiveLabel||r.label
-   if(['Mistake','Blunder','Missed Win'].includes(grade))
+   if(costlyGrades.includes(grade))
     errors.push({grade,ply,move:p.after,loss:r.expectedPointsLost,theme:r.cause?r.cause.theme:r.tactic?.name})
   })
   rows.push({item,name,side,opponent,outcome,errors,opening,accuracy:data.summary[key].accuracy,habits:habits.collect(data,side)})
@@ -576,13 +576,13 @@ function showStats(rows,actions){
    list.append(button)
   }
   const errors=games.flatMap(game=>game.errors.map(e=>({...e,game}))).sort((a,b)=>b.loss-a.loss)
-  el('breakdown').textContent=['Mistake','Blunder','Missed Win'].map(label=>label+' · '+errors.filter(e=>e.grade===label).length).join('     ')
+  el('breakdown').textContent=costlyGrades.map(label=>label+' · '+errors.filter(e=>e.grade===label).length).join('     ')
   for(const e of errors.slice(0,6)){
    const b=link(e.game,e.ply)
    b.textContent=[e.move,e.grade,e.theme,'vs '+e.game.opponent].filter(Boolean).join(' · ')
    moments.append(b)
   }
-  if(!errors.length)moments.textContent='No mistakes, blunders or missed wins in these games.'
+  if(!errors.length)moments.textContent='No costly moves in these games.'
  }
  player.onchange=()=>{
   try{localStorage.setItem('quiet.player',player.value)}catch{}

@@ -45,6 +45,19 @@ const (
 	NeededDevelopment = "needed-development"
 )
 
+// chance tells whether the badge may speak of a missed chance. It may not if the
+// played move itself lost something. Without a proven reason nothing says so.
+func (c *Cause) chance() bool {
+	if c == nil {
+		return true
+	}
+	switch c.Kind {
+	case MissedMate, MissedCheck, MissedMaterial, MissedPromotion, WonLess, RecapturedLess:
+		return true
+	}
+	return false
+}
+
 // cause returns a forced mate, or else the counted reason that the engine
 // confirmed (see claim.go). Engine lines alone prove nothing: they change with
 // the engine and its budget, and two engines rarely agree on one.
