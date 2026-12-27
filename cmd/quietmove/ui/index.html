@@ -15,6 +15,7 @@ try{if(localStorage.getItem('studioDark')==='false')document.documentElement.cla
 <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 13a9 9 0 1 1-10-10 7 7 0 0 0 10 10Z"/></svg>
 </button></header>
 <aside hidden id="setupNotice" role="status"></aside>
+<div class="queue" hidden><span role="status"></span><button></button></div>
 <dialog id="engineDialog" aria-labelledby="engineTitle">
 <div class="row"><h2 id="engineTitle">Workspace details</h2><button id="closeEngine">Close</button></div>
 <p id="engineMessage" role="status"></p>
@@ -24,6 +25,7 @@ try{if(localStorage.getItem('studioDark')==='false')document.documentElement.cla
 </dialog>
 <dialog id="library" aria-labelledby="libraryTitle">
 <div class="row"><h2 id="libraryTitle">Game library</h2><button id="closeLibrary">Close</button></div>
+<div class="queue" hidden><span role="status"></span><button></button></div>
 <div id="libraryTabs"><button id="gamesTab" aria-pressed="true">Games</button><button id="statsTab" aria-pressed="false">Player stats</button></div>
 <section id="savedGames">
 <div class="row"><button id="duePractice">Practice due positions</button><small id="dueStatus">Review mistakes across saved games.</small></div>
@@ -62,21 +64,24 @@ try{if(localStorage.getItem('studioDark')==='false')document.documentElement.cla
 </dialog>
 <dialog id="imports" class="remote" aria-labelledby="importTitle">
 <div class="row"><h2 id="importTitle">Import a game</h2><button id="closeImport">Close</button></div>
-<p>Find completed games on a public profile. Select a game to load its PGN for review or GIF export.</p>
+<p>Find completed games on a public profile. Select one to load it, or review several at once to find your habits.</p>
 <form id="lookup">
 <select id="provider" aria-label="Chess service"><option value="lichess">Lichess</option><option value="chess">Chess.com</option></select>
 <input id="username" aria-label="Player username" placeholder="Username" required maxlength="40" autocomplete="off">
 <button id="searchPlayer">Find games</button>
 </form>
 <p id="importStatus" role="status"></p>
+<div class="queue" hidden><span role="status"></span><button></button></div>
 <div id="profileResult" hidden>
 <div class="row"><strong id="profileName"></strong><select id="archive" aria-label="Archive month" hidden></select></div>
 <div class="row"><p id="gameCount" aria-live="polite"></p><button id="olderPublic" hidden>Load older games</button></div>
 <div id="publicFilters">
 <input id="filterPublic" type="search" placeholder="Player, date or ECO" aria-label="Filter imported games">
 <select id="publicSide" aria-label="Profile color"><option value="">Both colors</option><option>White</option><option>Black</option></select>
+<select id="publicSpeed" aria-label="Time control"><option value="">All speeds</option><option>Bullet</option><option>Blitz</option><option>Rapid</option><option>Classical</option><option>Correspondence</option></select>
 <select id="publicOutcome" aria-label="Profile result"><option value="">All results</option><option>Win</option><option>Draw</option><option>Loss</option></select>
 </div>
+<div class="row" id="batch"><span>Newest <select id="batchSize" aria-label="Number of games"><option>10</option><option>20</option><option>50</option></select> games without a review</span><button id="reviewGames">Review all</button></div>
 <div id="publicList"></div>
 </div></dialog>
 <main>

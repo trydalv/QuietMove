@@ -53,7 +53,7 @@ Under **Library → Player stats**, select a player and color to see results, av
 
 **Opponents** is how often the other players made the same mistake in these games. A mistake you make far more often than they do is your own. One that everybody makes says less about you.
 
-Only moves with a proven reason count, about a third of the costly ones. Ten games or more give a clearer picture. Games reviewed with an older version are left out until you choose **Update older reviews**, which analyzes them again. You can stop at any time, and closing the library stops it too. Grades can change slightly.
+Only moves with a proven reason count, about a third of the costly ones. Ten games or more give a clearer picture. Games reviewed with an older version are left out until you choose **Update older reviews**, which analyzes them again in the background. Grades can change slightly.
 
 ## Retry mistakes
 
@@ -106,9 +106,11 @@ Run `go generate ./cmd/quietmove` to regenerate `openings.json` and `branches.js
 
 ## Import
 
-Look up a public username. Choose [Chess.com](https://www.chess.com/news/view/published-data-api) for monthly archives or [Lichess](https://github.com/lichess-org/api/blob/master/doc/specs/tags/games/api-games-user-username.yaml) for batches of 20 games. **Load older games** appends another batch. The list includes completed standard chess games with PGNs up to 100 KiB. Filter by the profile player's color and result, or search names, dates, time controls and opening labels. Search results stay in this tab until you change the search or reload.
+Look up a public username. Choose [Chess.com](https://www.chess.com/news/view/published-data-api) for monthly archives or [Lichess](https://github.com/lichess-org/api/blob/master/doc/specs/tags/games/api-games-user-username.yaml) for batches of 20 games. **Load older games** appends another batch or the month before. The list includes completed standard chess games with PGNs up to 100 KiB. Filter by the profile player's color, time control and result, or search names, dates, time controls and opening labels. Search results stay in this tab until you change the search or reload.
 
 Select a game to load the editor for analysis or GIF export. **Open review** restores the latest saved review of the same PGN, ignoring move numbering, tag order and spacing between moves. Different starting positions and grading settings remain separate. Analyzing a game automatically saves its review locally.
+
+**Review all** reviews the newest 10, 20 or 50 games in one go. It follows the filters, skips games that have a review and loads older games if there are too few, up to a year on Chess.com or about 240 games on Lichess. The reviews run in the background with objective grading. You can close the window and use the rest of the app. When you analyze or explore something yourself, the running review steps aside and continues where it stopped. **Stop** keeps the games that are finished. Games that are still waiting are forgotten when you quit, so choose **Review all** again to continue. **Show habits** opens the [habits](#habits) of that player at the end.
 
 Use **Library → Export backup** to move reviews between installations. Keep the JSON file private. **Import backup** checks the PGNs against the recorded positions locally before adding missing reviews. It skips duplicates and never replaces your current games. The separate engine cache retains up to 256 MiB of reports after successful writes. **Engine → Clear analysis cache** leaves your library and Stockfish installed.
 

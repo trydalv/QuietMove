@@ -219,30 +219,45 @@ const library=(()=>{
    result:data.game.result,mode:data.grading.mode,date:tag('Date'),event:tag('Event'),opening:identifyOpening(data)?.title||tag('Opening'),
    accuracy:accuracy('white')+' / '+accuracy('black'),moves:data.positions.length-1}
  }
- // Reviews saved games again with the current rules. Each one keeps its place
- // and is replaced only once its new review is complete.
- async function renew(list,notify,signal){
-  for(const [i,item] of list.entries()){
-   const record=await transaction('readonly',(_,reviews)=>reviews.get(item.id))
-   if(!record)continue
-   let data
-   notify(i+1)
-   for await(const update of updates('/analyze',{pgn:record.pgn,grading:record.data.grading},signal)){
-    if(update.report)data=update.report
-    else notify(i+1,Math.round(100*update.done/update.total)+'%')
+ // Saves a review. The same game with the same grading is replaced and keeps
+ // its star.
+ async function store(id,record,time=Date.now()){
+  await transaction('readwrite',(games,reviews)=>{
+   const all=games.getAllKeys()
+   all.onsuccess=()=>{
+    const key=identity(id)
+    const target=all.result.includes(id)?id:all.result.find(other=>identity(other)===key)||id
+    const existing=games.get(target)
+    existing.onsuccess=()=>games.put({id:target,...describe(record.pgn,record.data),time,favorite:existing.result?.favorite||false})
+    reviews.put(record,target)
    }
-   signal.throwIfAborted()
-   if(!data)throw Error('The analysis ended before a report arrived.')
-   await transaction('readwrite',(games,reviews)=>{
-    const meta=games.get(item.id)
-    meta.onsuccess=()=>{
-     if(!meta.result)return
-     games.put({...meta.result,...describe(record.pgn,data)})
-     reviews.put({...record,data},item.id)
-    }
-   })
-   historyPromise=null
-  }
+  })
+  historyPromise=null
+ }
+ // Jobs for the queue. Imported games keep the order they were listed in.
+ function newJobs(pgns){
+  const now=Date.now()
+  return pgns.map((text,i)=>{
+   const pgn=normalize(text)
+   return {pgn,grading:{mode:'objective'},store:data=>store(JSON.stringify([pgn,data.grading]),{pgn,data,white:'',black:''},now-i)}
+  })
+ }
+ // An updated review keeps its place, and a game removed meanwhile stays removed.
+ function updateJobs(list){
+  return list.map(({id})=>{
+   const [pgn,grading]=JSON.parse(id)
+   return {pgn,grading,store:async data=>{
+    await transaction('readwrite',(games,reviews)=>{
+     const meta=games.get(id),old=reviews.get(id)
+     old.onsuccess=()=>{
+      if(!meta.result||!old.result)return
+      games.put({...meta.result,...describe(old.result.pgn,data)})
+      reviews.put({...old.result,data},id)
+     }
+    })
+    historyPromise=null
+   }}
+  })
  }
  async function review(data,sample,stored,storedID){
   const pgn=normalize(el('pgn').value)
@@ -251,22 +266,11 @@ const library=(()=>{
   notice.hidden=true
   saved(stored)
   const record={pgn,data,white:el('whiteElo').value,black:el('blackElo').value}
-  const meta={id,...describe(pgn,data)}
   save.onclick=async()=>{
    save.disabled=true
    save.textContent='Saving…'
    try{
-    await transaction('readwrite',(games,reviews)=>{
-     const all=games.getAllKeys()
-     all.onsuccess=()=>{
-      const key=identity(id)
-      const target=all.result.includes(id)?id:all.result.find(other=>identity(other)===key)||id
-      const existing=games.get(target)
-      existing.onsuccess=()=>games.put({...meta,id:target,time:Date.now(),favorite:existing.result?.favorite||false})
-      reviews.put(record,target)
-     }
-    })
-    historyPromise=null
+    await store(id,record)
     markSaved(pgn)
     if(current===id){saved(true);notice.hidden=true}
    }catch{
@@ -448,10 +452,23 @@ const library=(()=>{
      cursor.continue()
     }
    })
-   showStats([...latest.values()].sort((a,b)=>b.time-a.time).flatMap(g=>g.rows),{restore,practice,renew,refresh:async()=>{items=await metadata();await readStats()}})
+   showStats([...latest.values()].sort((a,b)=>b.time-a.time).flatMap(g=>g.rows),{restore,practice,update:async list=>{
+    await queue.add(updateJobs(list))
+    items=await metadata()
+    if(!el('statistics').hidden)await readStats()
+   }})
   }catch{el('statsInfo').textContent='Could not read saved reviews.'}
  }
- return {review,history,reviewed,restore,backup,merge,schedule,duePositions}
+ async function showHabits(name){
+  el('imports').close()
+  try{localStorage.setItem('quiet.player',name.toLowerCase())}catch{}
+  el('statsPlayer').replaceChildren()
+  el('statsColor').value=''
+  if(!dialog.open)await el('openLibrary').onclick()
+  items=await metadata()
+  await el('statsTab').onclick()
+ }
+ return {review,history,reviewed,restore,backup,merge,schedule,duePositions,newJobs,showHabits}
 })()
 
 // Use objective grades throughout so rating overrides cannot change the totals.

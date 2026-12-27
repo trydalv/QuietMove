@@ -110,26 +110,33 @@ async function reviewChecks(){
  check(el('habitList').querySelector('details>button').textContent.includes('Guest 2'),'not the most expensive move first')
  check(el('updateReviews').textContent==='Update 1 older review','old review not offered')
  const engineUpdates=updates
- updates=async function*(){throw Error('Engine unavailable.')}
+ const bar=el('library').querySelector('.queue'),[progress,action]=bar.children
+ queue.patience=1
+ updates=async function*(){throw Object.assign(Error('Engine unavailable.'),{status:503})}
  el('updateReviews').click()
- await until(()=>el('habitsInfo').textContent==='Engine unavailable.','failed update went unnoticed')
- check(el('updateReviews').textContent==='Update 1 older review','failed update cannot be repeated')
+ await until(()=>progress.textContent==='1 game could not be reviewed. Engine unavailable.','failed update went unnoticed')
+ await until(()=>!el('updateReviews').hidden,'failed update cannot be repeated')
  updates=async function*(path,data,signal){
-  yield {phase:'positions',done:1,total:2}
   await new Promise((_,stop)=>signal.addEventListener('abort',()=>stop(signal.reason)))
  }
  el('updateReviews').click()
- await until(()=>el('updateReviews').textContent==='Updating 1 of 1 · 50% · Stop','no progress shown')
- el('updateReviews').click()
- await until(()=>el('updateReviews').textContent==='Update 1 older review','update did not stop')
- check(el('habitsInfo').textContent.startsWith('Mistakes that return'),'stopping looks like an error')
- updates=async function*(path,{pgn}){
-  check(path==='/analyze'&&pgn===names(3),'updated the wrong game')
+ check(progress.textContent==='Reviewing game 1 of 1'&&el('updateReviews').hidden,'no progress shown')
+ action.click()
+ await until(()=>!el('updateReviews').hidden&&progress.textContent==='Stopped.','update did not stop')
+ // The user takes the engine twice before the review is complete.
+ let attempts=0
+ updates=async function*(path,{pgn,background}){
+  check(path==='/analyze'&&pgn===names(3)&&background,'updated the wrong game')
+  attempts++
   yield {phase:'positions',done:1,total:2}
-  yield {report:played(3,1)}
+  if(attempts===1)throw Object.assign(Error('busy'),{status:429})
+  yield attempts===2?{paused:true}:{report:played(3,1)}
  }
  el('updateReviews').click()
  await until(()=>el('habitList').textContent.includes('3 times in 3 of 3 games'),'review not updated')
+ check(attempts===3&&progress.textContent==='1 game reviewed.','wrong summary: '+progress.textContent)
+ action.click()
+ check(bar.hidden,'summary not closed')
  check(el('updateReviews').hidden&&(await library.backup()).records.filter(r=>r.record.data.game.white==='Anna').length===3,'update changed the library')
  markSaved(el('pgn').value)
  updates=async function*(){}
@@ -141,8 +148,64 @@ async function reviewChecks(){
  check(el('nextDue').textContent==='Next position · 2 left','practice list lost')
  el('nextDue').click()
  await until(()=>el('pgn').value===names(2),'practice did not continue')
- updates=engineUpdates
  el('endTraining').click()
+
+ // Several games at once. The newest month has too few, so the one before is
+ // loaded as well. Bullet games and the game reviewed above are left out.
+ const online=(n,seconds)=>'[White "Guest '+n+'"]\n[Black "Anna"]\n[Result "0-1"]\n[TimeControl "'+seconds+'"]\n\n1. e4 e5 0-1'
+ const months={'2026/12':[online(12,600),online(11,60)],'2026/11':[online(10,600),online(9,600),online(8,600)],'2026/10':[online(7,600)]},asked=[]
+ window.fetch=async(path,options)=>{
+  if(path!=='/profile')return realFetch(path,options)
+  const {month}=JSON.parse(options.body)
+  asked.push(month)
+  return new Response(JSON.stringify({Username:'Anna',Count:{All:9},Months:Object.keys(months),Games:months[month||'2026/12']}))
+ }
+ const reviewedGames=[]
+ updates=async function*(path,{pgn}){
+  reviewedGames.push(pgn)
+  const report=played(+pgn.match(/Guest (\d+)/)[1],1)
+  if(report.game.white!=='Guest 9')Object.assign(report.game,{white:report.game.black,black:'Anna'})
+  yield {report}
+ }
+ el('profiles').click()
+ el('provider').value='chess'
+ el('username').value='anna'
+ el('lookup').onsubmit(new Event('submit'))
+ await until(()=>el('publicList').children.length===2,'games not listed')
+ el('publicSpeed').value='Rapid'
+ el('publicSpeed').onchange()
+ check(el('gameCount').textContent==='1 of 2 games','speed filter')
+ el('batchSize').add(new Option('3'))
+ el('batchSize').value='3'
+ el('reviewGames').click()
+ const importBar=el('imports').querySelector('.queue').children
+ await until(()=>importBar[0].textContent==='3 games reviewed.','import did not finish: '+importBar[0].textContent)
+ check(asked.join()===',2026/11'&&reviewedGames.map(pgn=>pgn.match(/Guest (\d+)/)[1]).join()==='12,10,9','wrong games: '+asked+' '+reviewedGames)
+ await until(()=>el('publicList').querySelectorAll('.reopen').length===3,'reviews not linked')
+ el('reviewGames').click()
+ await until(()=>reviewedGames.length===5,'next games not found: '+reviewedGames.length)
+ check(asked.join()===',2026/11,2026/10','older month missing')
+ await until(()=>importBar[0].textContent==='2 games reviewed.','second import did not finish')
+ el('reviewGames').click()
+ await until(()=>el('importStatus').textContent.startsWith('All matching games'),'empty import went unnoticed')
+ // A full disk ends the batch, because no other review could be saved either.
+ const unsaved=[1,2,3].map(n=>({pgn:'unsaved '+n+' Guest '+n,grading:{},store:async()=>{throw Error('quota')}}))
+ await queue.add(unsaved)
+ check(reviewedGames.length===6&&importBar[0].textContent==='3 games could not be reviewed. The library could not save the review.','failed saving: '+importBar[0].textContent)
+ // Another name while older games load ends the import without a message.
+ el('lookup').onsubmit(new Event('submit'))
+ await until(()=>!el('profileResult').hidden&&!el('reviewGames').disabled,'second lookup failed')
+ el('reviewGames').click()
+ el('username').oninput()
+ await until(()=>!el('reviewGames').disabled,'import did not end')
+ check(!el('importStatus').textContent&&reviewedGames.length===6,'import continued: '+el('importStatus').textContent)
+ await queue.add([{pgn:'Guest 5 again',grading:{},store(){}}],'Anna')
+ importBar[1].click()
+ await until(()=>el('library').open&&!el('imports').open&&!el('statistics').hidden&&el('habitList').children.length,'habits not shown')
+ check(el('statsPlayer').value==='anna'&&el('statsInfo').textContent.includes('8 unique games'),'wrong player: '+el('statsInfo').textContent)
+ el('library').close()
+ window.fetch=realFetch
+ updates=engineUpdates
  localStorage.clear()
  const show=studyNotes(data,pgn)
  show(0)

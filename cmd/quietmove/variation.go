@@ -18,7 +18,7 @@ type branchPosition struct {
 }
 
 // Send the board first so users can keep moving while Stockfish searches.
-func serveVariation(w http.ResponseWriter, r *http.Request, engine *analysis.Analyzer, busy chan struct{}, pgn string, ply int, moves []string, legalOnly bool) {
+func serveVariation(w http.ResponseWriter, r *http.Request, engine *analysis.Analyzer, turns *turns, pgn string, ply int, moves []string, legalOnly bool) {
 	g, err := chessgif.Variation(pgn, ply, moves)
 	if err != nil {
 		http.Error(w, err.Error(), 400)
@@ -61,13 +61,12 @@ func serveVariation(w http.ResponseWriter, r *http.Request, engine *analysis.Ana
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
 	defer cancel()
-	select {
-	case busy <- struct{}{}:
-		defer func() { <-busy }()
-	case <-ctx.Done():
+	release, err := turns.take(ctx, 10*time.Second)
+	if err != nil {
 		enc.Encode(map[string]string{"error": "The engine is busy. Try again."})
 		return
 	}
+	defer release()
 	lines, err := engine.Continuations(ctx, g)
 	if err != nil {
 		if r.Context().Err() == nil {

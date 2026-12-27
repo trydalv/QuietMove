@@ -29,6 +29,7 @@ const boardMode=(()=>{
 /* variation code */
 /* practice code */
 /* library code */
+/* queue code */
 /* habits code */
 let leaveVariation=()=>{}
 function setTheme(dark){
@@ -56,20 +57,22 @@ el('edit').onclick=()=>{
  if(!el('input').hidden)el('pgn').select()
 }
 function message(text,error=false,id='status'){el(id).textContent=text;el(id).className=error?'error':''}
+function gameSpeed(tags){
+ const label=[tags.TimeClass,tags.Event].join(' ').match(/\b(bullet|blitz|rapid|classical|correspondence)\b/i)?.[1]
+ if(label)return label[0].toUpperCase()+label.slice(1).toLowerCase()
+ if(/^1\/\d+$/.test(tags.TimeControl))return 'Correspondence'
+ const clock=tags.TimeControl?.match(/^(\d+)(?:\+(\d+))?$/)
+ if(!clock)return ''
+ const seconds=Number(clock[1])+40*Number(clock[2]||0)
+ return seconds<180?'Bullet':seconds<600?'Blitz':seconds<3600?'Rapid':'Classical'
+}
 function gifFilename(pgn,now=new Date()){
  const tags={}
  for(const [,key,value] of pgn.matchAll(/^\s*\[(\w+)\s+"([^"\r\n]*)"\s*\]/gm))tags[key]=value.trim()
  const local=[now.getFullYear(),now.getMonth()+1,now.getDate()].map(n=>String(n).padStart(2,'0')).join('-')
  const date=[tags.Date,tags.UTCDate].map(v=>v?.replaceAll('.','-')).find(v=>
   /^\d{4}-\d\d-\d\d$/.test(v)&&Number.isFinite(Date.parse(v))&&new Date(v).toISOString().startsWith(v))||local
- const label=[tags.TimeClass,tags.Event].join(' ').match(/\b(bullet|blitz|rapid|classical|correspondence)\b/i)?.[1]
- const clock=tags.TimeControl?.match(/^(\d+)(?:\+(\d+))?$/)
- let speed='Game'
- if(label)speed=label[0].toUpperCase()+label.slice(1).toLowerCase()
- else if(clock){
-  const seconds=Number(clock[1])+40*Number(clock[2]||0)
-  speed=seconds<180?'Bullet':seconds<600?'Blitz':seconds<3600?'Rapid':'Classical'
- }
+ const speed=gameSpeed(tags)||'Game'
  const players=[tags.White,tags.Black].filter(v=>v&&!/^unknown$/i.test(v))
   .map(v=>Array.from(v.replace(/[^\p{L}\p{M}\p{N}]+/gu,'-')).slice(0,20).join('').replace(/^-|-$/g,'')).filter(Boolean)
  return [date,speed,...(players.length?[players.join('-vs-')]:[])].join('_')+'.gif'
@@ -379,7 +382,7 @@ el('toggle').onclick=()=>{
 // A response chunk may contain several records or just part of a UTF-8 character.
 async function* updates(path,payload,signal){
  const res=await desktopStream(path,payload,signal)
- if(!res.ok)throw Error(await res.text())
+ if(!res.ok)throw Object.assign(Error((await res.text()).trim()),{status:res.status})
  const reader=res.body.pipeThrough(new TextDecoderStream()).getReader()
  let partial=''
  while(true){

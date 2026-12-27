@@ -48,6 +48,9 @@ var libraryJS []byte
 //go:embed ui/habits.js
 var habitsJS []byte
 
+//go:embed ui/queue.js
+var queueJS []byte
+
 //go:embed ui/public.js
 var publicJS []byte
 
@@ -94,6 +97,7 @@ func studioPage() ([]byte, error) {
 	js = bytes.Replace(js, []byte("/* practice code */"), practiceJS, 1)
 	js = bytes.Replace(js, []byte("/* library code */"), libraryJS, 1)
 	js = bytes.Replace(js, []byte("/* habits code */"), habitsJS, 1)
+	js = bytes.Replace(js, []byte("/* queue code */"), queueJS, 1)
 	js = bytes.Replace(js, []byte("/* public games */"), publicJS, 1)
 
 	js = bytes.Replace(js, []byte("[/* opening positions */]"), openings, 1)
@@ -110,7 +114,7 @@ func (s *workspace) handler() http.Handler {
 	if err != nil {
 		panic(err)
 	}
-	busy := make(chan struct{}, 1)
+	turns := newTurns()
 
 	rendering := make(chan struct{}, 1)
 	source := newSource()
@@ -123,13 +127,12 @@ func (s *workspace) handler() http.Handler {
 					http.Error(w, "Local requests only", 403)
 					return
 				}
-				select {
-				case busy <- struct{}{}:
-					defer func() { <-busy }()
-				default:
+				_, release, err := turns.borrow(r.Context())
+				if err != nil {
 					http.Error(w, "Wait for analysis to finish.", 429)
 					return
 				}
+				defer release()
 				if _, err := analysis.TrimCache(s.status.Cache, 0); err != nil {
 					http.Error(w, "Cache cleanup incomplete.", 500)
 					return
@@ -190,6 +193,7 @@ func (s *workspace) handler() http.Handler {
 			LegalOnly    bool
 			Deep         bool
 			CacheOnly    bool
+			Background   bool // Steps aside when the user needs the engine.
 			Size, Delay  int
 			From, To     int
 			Flip, Smooth bool
@@ -218,7 +222,7 @@ func (s *workspace) handler() http.Handler {
 			if req.Deep && engine != nil {
 				engine = engine.Deeper()
 			}
-			serveVariation(w, r, engine, busy, req.PGN, req.Ply, req.Moves, req.LegalOnly)
+			serveVariation(w, r, engine, turns, req.PGN, req.Ply, req.Moves, req.LegalOnly)
 			return
 		}
 		if r.URL.Path == "/gif" {
@@ -232,17 +236,24 @@ func (s *workspace) handler() http.Handler {
 				return
 			}
 		}
+		turn := r.Context()
 		if r.URL.Path != "/gif" || req.Annotations.Enabled() || req.Timing.NeedsAnalysis() {
-			select {
-			case busy <- struct{}{}:
-				defer func() { <-busy }()
-			case <-r.Context().Done():
-				return
-			case <-time.After(1500 * time.Millisecond):
+			var release func()
+			var err error
+			if req.Background && r.URL.Path == "/analyze" {
+				turn, release, err = turns.borrow(turn)
+			} else {
 				// Allow an in-flight position search to finish before an export.
+				release, err = turns.take(turn, 1500*time.Millisecond)
+			}
+			if err == errBusy {
 				http.Error(w, "Another game is running. Try again shortly.", 429)
 				return
 			}
+			if err != nil {
+				return
+			}
+			defer release()
 		}
 		opts := chessgif.DefaultOptions()
 		opts.BoardSize, opts.FrameDuration, opts.Timing = req.Size, req.Delay, req.Timing
@@ -292,7 +303,7 @@ func (s *workspace) handler() http.Handler {
 			http.Error(w, err.Error(), 400)
 			return
 		}
-		ctx, cancel := context.WithTimeout(r.Context(), 3*time.Minute+time.Duration(len(positions))*time.Second)
+		ctx, cancel := context.WithTimeout(turn, 3*time.Minute+time.Duration(len(positions))*time.Second)
 		defer cancel()
 		analyze := engine.Analyze
 		// The browser opts into one JSON record per update. Plain /analyze
@@ -317,6 +328,11 @@ func (s *workspace) handler() http.Handler {
 		}
 		if err != nil {
 			if r.Context().Err() != nil {
+				return
+			}
+			if turn.Err() != nil {
+				// Finished positions are kept, so the review continues later.
+				enc.Encode(map[string]bool{"paused": true})
 				return
 			}
 			log.Println(err)

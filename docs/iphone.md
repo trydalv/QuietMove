@@ -19,6 +19,7 @@ Decided by the user on 2026-12-27. Many games are needed to show which mistakes 
 - Without a connection say so and keep everything else working. An interrupted import keeps the finished games and continues later without fetching them again.
 - Show how much was downloaded. Offer to delete imported games and their reviews.
 - Respect rate limits, contact only the chosen site over HTTPS and apply the same limits to downloads as to pasted games.
+- The desktop can review several imported games in one go. Its queue lives in the page, so the iPhone needs its own.
 - Importing does not start a review. Reviewing many games costs far more battery than fetching them, so ask separately and show the expected time.
 
 The size of a typical import has not been measured. Measure it before writing the notice.

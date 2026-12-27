@@ -2,6 +2,10 @@
 #savedLines button{margin:4px 3px 0 0}
 #studyNotes{margin-top:12px}
 #setupNotice{padding:.8rem 5%;background:var(--soft);color:var(--ink)}
+.queue:not([hidden]){display:flex;align-items:center;justify-content:space-between;gap:12px;padding:.6rem 5%;background:var(--soft);color:var(--ink);font-size:14px}
+dialog .queue:not([hidden]){padding:9px 12px;border-radius:8px;margin:10px 0}
+.queue span{font-variant-numeric:tabular-nums}
+.queue button{flex:none}
 #engineDetails{white-space:pre-line;line-height:1.8}
 #engineDialog{overflow-wrap:anywhere}
 :root{
@@ -291,6 +295,10 @@ input[type=number]{border:1px solid var(--border);border-radius:7px;background:v
 .remote [hidden],#bookPanel[hidden],#openingMove[hidden]{display:none!important}
 #publicFilters{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
 #publicFilters select{font-size:14px;flex-grow:1}
+#batch{font-size:14px;margin:0 0 10px;gap:10px}
+#batch select{display:inline-block;width:auto;margin:0 3px;padding:5px;font-size:14px}
+#batch button{flex:none;padding:9px 12px;border-radius:8px;background:#28604c;color:white}
+#batch button:disabled{opacity:.5}
 #filterPublic{flex:2 1 140px;min-width:110px;padding:9px;background:var(--panel);color:var(--ink);border:1px solid var(--border);border-radius:8px;font:inherit}
 #bookSources:not([hidden]){display:flex;gap:12px;margin-top:10px}
 #bookSources button{font-size:13px;color:var(--muted);padding:5px 0;border-bottom:2px solid transparent}

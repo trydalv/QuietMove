@@ -70,7 +70,7 @@ Other costly moves get a plain description of how the position changed. In a sam
 
 A review now does a fixed amount of work instead of running against the clock. The same game gets the same review every time, on any computer with the same engine. In three test games it took less than half the time and about a fifth of the processor work.
 
-Each reason is stored with the move, so mistakes can be compared across games. **Library → Player stats** shows your [habits](docs/guide.md#habits): the mistakes you repeat, how often your opponents make the same ones, and a button to practice them. See [how reasons work and how to add one](docs/development.md#reasons-for-costly-moves).
+Each reason is stored with the move, so mistakes can be compared across games. **Library → Player stats** shows your [habits](docs/guide.md#habits): the mistakes you repeat, how often your opponents make the same ones, and a button to practice them. **Import** can review your newest games from Chess.com or Lichess in one go to get started. See [how reasons work and how to add one](docs/development.md#reasons-for-costly-moves).
 
 ## Run from source
 

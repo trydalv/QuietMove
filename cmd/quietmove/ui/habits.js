@@ -2,7 +2,7 @@
 // that every version of the app gives the same answer.
 const habits=(()=>{
  const info=el('habitsInfo'),list=el('habitList'),rest=el('habitsRest'),update=el('updateReviews')
- let latest=0,running,problem=''
+ let latest=0
  // What the core needs from a review, and the names to show for it.
  function collect(data,side){
   const names=new Map(),moves=[]
@@ -68,23 +68,14 @@ const habits=(()=>{
   }
   if(found.games)rest.textContent=found.explained+' of '+plural(found.costly,'costly move')+' '+(found.explained===1?'has':'have')+' a proven reason, and only those count.'+
    (found.unclear?' '+found.unclear+' of them lost material without a clear pattern.':'')
-  if(problem)info.textContent=problem
-  problem=''
-  if(found.outdated.length){
+  if(found.outdated.length&&!queue.active){
    update.hidden=false
    update.textContent='Update '+plural(found.outdated.length,'older review')
-   update.onclick=()=>renew(found.outdated.map(i=>games[i].item),actions)
+   update.onclick=()=>{
+    update.hidden=true
+    actions.update(found.outdated.map(i=>games[i].item)).catch(()=>info.textContent='Could not save the updated reviews.')
+   }
   }
  }
- async function renew(items,{renew,refresh}){
-  if(running){running.abort();return}
-  const controller=running=new AbortController()
-  try{
-   await renew(items,(n,part)=>update.textContent='Updating '+n+' of '+items.length+(part?' · '+part:'')+' · Stop',controller.signal)
-  }catch(e){if(!controller.signal.aborted)problem=e.message}
-  running=null
-  await refresh()
- }
- el('library').addEventListener('close',()=>running?.abort())
  return {collect,draw}
 })()
